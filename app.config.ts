@@ -43,8 +43,8 @@ const config: ExpoConfig = {
     // Phase A: no expo-font plugin (it doesn't apply in Expo Go)
     // Phase A: no Firebase plugin yet
   ],
-  extra: { 
-    // eas: { projectId: 'xxx' },  // not needed for local Expo Go development
+  extra: {
+    eas: { projectId: 'b01286e7-45e1-485b-866d-aad13339e12c' },
   },
 };
 

@@ -1,23 +1,38 @@
 {
-  "cli": {
-    "version": ">= 12.0.0"
-  },
-  "build": {
-    "development": {
-      "developmentClient": true,
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      }
-    },
-    "preview": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      }
-    },
-    "production": {
-      "autoIncrement": true
-    }
-  }
+    "cli":  {
+                "version":  "\u003e= 12.0.0"
+            },
+    "build":  {
+                  "development":  {
+                                      "developmentClient":  true,
+                                      "distribution":  "internal",
+                                      "android":  {
+                                                      "buildType":  "apk"
+                                                  },
+                                      "env":  {
+                                                  "EXPO_PUBLIC_SUPABASE_URL":  "https://yrgnamuqghqkbfjodnus.supabase.co",
+                                                  "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_wvmbbh8a0LQ9UPw2vgI6sQ_F10OnVo3",
+                                                  "EXPO_PUBLIC_APP_ENV":  "dev"
+                                              }
+                                  },
+                  "preview":  {
+                                  "distribution":  "internal",
+                                  "android":  {
+                                                  "buildType":  "apk"
+                                              },
+                                  "env":  {
+                                              "EXPO_PUBLIC_SUPABASE_URL":  "https://yrgnamuqghqkbfjodnus.supabase.co",
+                                              "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_wvmbbh8a0LQ9UPw2vgI6sQ_F10OnVo3",
+                                              "EXPO_PUBLIC_APP_ENV":  "dev"
+                                          }
+                              },
+                  "production":  {
+                                     "autoIncrement":  true,
+                                     "env":  {
+                                                 "EXPO_PUBLIC_SUPABASE_URL":  "https://yrgnamuqghqkbfjodnus.supabase.co",
+                                                 "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_wvmbbh8a0LQ9UPw2vgI6sQ_F10OnVo3",
+                                                 "EXPO_PUBLIC_APP_ENV":  "dev"
+                                             }
+                                 }
+              }
 }
