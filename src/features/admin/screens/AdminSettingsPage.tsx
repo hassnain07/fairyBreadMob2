@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Switch, RefreshControl, TouchableOpacity } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Upload } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { Button } from '@/components/ui/Button';
@@ -85,52 +84,75 @@ function NotificationToggle({ category }: { category: (typeof NOTIFICATION_CATEG
 }
 
 export function AdminSettingsPage() {
+  const qc = useQueryClient();
   const [refreshing, setRefreshing] = React.useState(false);
-  const [businessForm, setBusinessForm] = useState({
-    business_name: 'Fairybread & Fractions',
-    contact_name: 'Admin',
-    contact_email: 'admin@fairybread.com.au',
-    phone: '+61 2 1234 5678',
-    bank_name: 'ANZ',
-    bank_bsb: '012345',
-    bank_account: '1234567890',
-    bank_account_name: 'Fairybread & Fractions',
-  });
+
+  // null = not yet populated from server; prevents overwriting user edits
+  const [bizForm, setBizForm] = useState<Record<string, string> | null>(null);
 
   const { data: settings = {}, isLoading, refetch } = useQuery({
     queryKey: ['settings'],
-    queryFn: () => dataClient.getSettings?.() || Promise.resolve({}),
+    queryFn: () => dataClient.getSettings(),
+    staleTime: 60_000,
   });
 
+  // Populate form once settings load (only on first load, not on refetch while editing)
+  useEffect(() => {
+    if (!settings || bizForm !== null) return;
+    const business   = (settings as any)?.business   ?? {};
+    const publicInfo = (settings as any)?.public_info ?? {};
+    setBizForm({
+      business_name:    business.business_name    ?? '',
+      contact_name:     business.contact_name     ?? '',
+      contact_email:    publicInfo.contact_email  ?? '',
+      phone:            publicInfo.phone           ?? '',
+      bank_name:        publicInfo.bank?.name         ?? '',
+      bank_bsb:         publicInfo.bank?.bsb          ?? '',
+      bank_account:     publicInfo.bank?.account      ?? '',
+      bank_account_name:publicInfo.bank?.account_name ?? '',
+    });
+  }, [settings]);
+
   const businessMutation = useMutation({
-    mutationFn: (data: any) =>
-      dataClient.updateSettings?.({
-        business: {
-          business_name: data.business_name,
-          contact_name: data.contact_name,
+    mutationFn: async (f: Record<string, string>) => {
+      // Update 'business' key — spread existing so we don't wipe unrelated fields
+      await dataClient.updateSetting('business', {
+        ...(settings as any)?.business,
+        business_name: f.business_name,
+        contact_name:  f.contact_name,
+      });
+      // Update 'public_info' key
+      await dataClient.updateSetting('public_info', {
+        ...(settings as any)?.public_info,
+        contact_email: f.contact_email,
+        phone:         f.phone,
+        bank: {
+          name:         f.bank_name,
+          bsb:          f.bank_bsb,
+          account:      f.bank_account,
+          account_name: f.bank_account_name,
         },
-        public_info: {
-          contact_email: data.contact_email,
-          phone: data.phone,
-          bank: {
-            name: data.bank_name,
-            bsb: data.bank_bsb,
-            account: data.bank_account,
-            account_name: data.bank_account_name,
-          },
-        },
-      }) || Promise.resolve(null),
+      });
+    },
     onSuccess: () => {
-      refetch();
-      alert('Business details updated!');
+      qc.invalidateQueries({ queryKey: ['settings'] });
+      alert('Settings saved!');
+    },
+    onError: (e: any) => {
+      alert(e?.message ?? 'Failed to save settings. Please try again.');
     },
   });
 
+  const form = bizForm ?? {};
+
   const handleRefresh = async () => {
     setRefreshing(true);
+    setBizForm(null); // allow refetch to repopulate
     await refetch();
     setRefreshing(false);
   };
+
+  const setF = (k: string) => (v: string) => setBizForm(f => ({ ...(f ?? {}), [k]: v }));
 
   return (
     <ScrollView
@@ -149,8 +171,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.business_name}
-              onChangeText={v => setBusinessForm({ ...businessForm, business_name: v })}
+              value={form.business_name ?? ''}
+              onChangeText={setF('business_name')}
               placeholderTextColor={colors.muted}
             />
           </View>
@@ -161,8 +183,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.contact_name}
-              onChangeText={v => setBusinessForm({ ...businessForm, contact_name: v })}
+              value={form.contact_name ?? ''}
+              onChangeText={setF('contact_name')}
               placeholderTextColor={colors.muted}
             />
           </View>
@@ -173,8 +195,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.contact_email}
-              onChangeText={v => setBusinessForm({ ...businessForm, contact_email: v })}
+              value={form.contact_email ?? ''}
+              onChangeText={setF('contact_email')}
               keyboardType="email-address"
               placeholderTextColor={colors.muted}
             />
@@ -186,8 +208,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.phone}
-              onChangeText={v => setBusinessForm({ ...businessForm, phone: v })}
+              value={form.phone ?? ''}
+              onChangeText={setF('phone')}
               keyboardType="phone-pad"
               placeholderTextColor={colors.muted}
             />
@@ -196,7 +218,7 @@ export function AdminSettingsPage() {
           <Button
             label={businessMutation.isPending ? 'Saving...' : 'Save business info'}
             variant="primary"
-            onPress={() => businessMutation.mutate(businessForm)}
+            onPress={() => businessMutation.mutate(form)}
           />
         </View>
       </View>
@@ -212,8 +234,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.bank_name}
-              onChangeText={v => setBusinessForm({ ...businessForm, bank_name: v })}
+              value={form.bank_name ?? ''}
+              onChangeText={setF('bank_name')}
               placeholderTextColor={colors.muted}
             />
           </View>
@@ -224,8 +246,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.bank_bsb}
-              onChangeText={v => setBusinessForm({ ...businessForm, bank_bsb: v })}
+              value={form.bank_bsb ?? ''}
+              onChangeText={setF('bank_bsb')}
               placeholderTextColor={colors.muted}
             />
           </View>
@@ -236,8 +258,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.bank_account}
-              onChangeText={v => setBusinessForm({ ...businessForm, bank_account: v })}
+              value={form.bank_account ?? ''}
+              onChangeText={setF('bank_account')}
               placeholderTextColor={colors.muted}
             />
           </View>
@@ -248,8 +270,8 @@ export function AdminSettingsPage() {
             </Text>
             <TextInput
               style={styles.input}
-              value={businessForm.bank_account_name}
-              onChangeText={v => setBusinessForm({ ...businessForm, bank_account_name: v })}
+              value={form.bank_account_name ?? ''}
+              onChangeText={setF('bank_account_name')}
               placeholderTextColor={colors.muted}
             />
           </View>
@@ -257,7 +279,7 @@ export function AdminSettingsPage() {
           <Button
             label={businessMutation.isPending ? 'Saving...' : 'Save bank details'}
             variant="primary"
-            onPress={() => businessMutation.mutate(businessForm)}
+            onPress={() => businessMutation.mutate(form)}
           />
         </View>
       </View>

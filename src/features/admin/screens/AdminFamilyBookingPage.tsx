@@ -282,7 +282,8 @@ export function AdminFamilyBookingPage({ navigation }: any) {
   // ═══ BOOK CLASS ═══════════════════════════════════════════════════════════
   if (step === 'book-class') {
     return (
-      <ScrollView style={s.root} contentContainerStyle={[s.content, { paddingBottom: space.huge }]}>
+      <View style={s.root}>
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.huge }]}>
         <BackBar title={`Book a class — ${familyName}`} onBack={() => setStep('action')} />
 
         {/* Child selector */}
@@ -386,7 +387,71 @@ export function AdminFamilyBookingPage({ navigation }: any) {
             })}
           </View>
         )}
-      </ScrollView>
+        </ScrollView>
+
+        {/* ── Add child modal — must be here so it mounts during book-class step ── */}
+        <Modal visible={showAddChild} transparent animationType="slide" onRequestClose={() => setShowAddChild(false)}>
+          <Pressable style={s.backdrop} onPress={() => setShowAddChild(false)}>
+            <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
+              <View style={s.sheetHandle} />
+              <View style={s.sheetHeader}>
+                <Text style={s.sheetTitle}>Add child</Text>
+                <TouchableOpacity onPress={() => setShowAddChild(false)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity>
+              </View>
+              {mutError ? <ErrorBox msg={mutError} /> : null}
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <AddChildForm newChild={newChild} setNewChild={setNewChild} />
+                <View style={s.rowActions}>
+                  <Button label="Cancel" variant="ghost" onPress={() => setShowAddChild(false)} style={{ flex: 1 }} />
+                  <Button
+                    label={addChildMut.isPending ? 'Saving…' : 'Add child'}
+                    variant="primary" icon={Check} loading={addChildMut.isPending}
+                    disabled={!newChild.givenName.trim() || addChildMut.isPending}
+                    onPress={() => addChildMut.mutate()} style={{ flex: 2 }}
+                  />
+                </View>
+                <View style={{ height: space.xl }} />
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+
+        {/* ── Confirm booking modal ── */}
+        <Modal visible={!!confirmSession} transparent animationType="slide" onRequestClose={() => setConfirmSession(null)}>
+          <Pressable style={s.backdrop} onPress={() => setConfirmSession(null)}>
+            <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
+              <View style={s.sheetHandle} />
+              <View style={s.sheetHeader}>
+                <Text style={s.sheetTitle}>Confirm booking</Text>
+                <TouchableOpacity onPress={() => setConfirmSession(null)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity>
+              </View>
+              <Text style={s.sheetDesc}>Booking on behalf of <Text style={{ fontWeight: '700', color: colors.ink }}>{familyName}</Text>.</Text>
+              {confirmSession && (
+                <View style={s.detailTable}>
+                  <DetailRow label="Child"   value={selectedChild?.name ?? '—'} />
+                  <DetailRow label="Subject" value={confirmSession.subject} />
+                  <DetailRow label="Date"    value={new Date(confirmSession.starts_at).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} />
+                  <DetailRow label="Time"    value={new Date(confirmSession.starts_at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true })} />
+                  <DetailRow label="Tutor"   value={confirmSession.teacher_name} />
+                  <DetailRow label="Cost"    value={bookingMode === 'term' ? 'Term booking' : 'Individual — recorded as paid'} />
+                </View>
+              )}
+              {mutError ? <ErrorBox msg={mutError} /> : null}
+              <View style={s.rowActions}>
+                <Button label="Cancel" variant="ghost" onPress={() => setConfirmSession(null)} style={{ flex: 1 }} />
+                <Button
+                  label={bookClassMut.isPending ? 'Booking…' : 'Confirm booking'}
+                  variant="primary" icon={Check} loading={bookClassMut.isPending}
+                  disabled={bookClassMut.isPending}
+                  onPress={() => confirmSession && bookClassMut.mutate(confirmSession)}
+                  style={{ flex: 2 }}
+                />
+              </View>
+              <View style={{ height: space.xl }} />
+            </Pressable>
+          </Pressable>
+        </Modal>
+      </View>
     );
   }
 
@@ -506,14 +571,24 @@ export function AdminFamilyBookingPage({ navigation }: any) {
         <Pressable style={s.backdrop} onPress={() => setShowAddChild(false)}>
           <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
             <View style={s.sheetHandle} />
-            <View style={s.sheetHeader}><Text style={s.sheetTitle}>Add child</Text><TouchableOpacity onPress={() => setShowAddChild(false)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity></View>
-            {mutError ? <ErrorBox msg={mutError} /> : null}
-            <AddChildForm newChild={newChild} setNewChild={setNewChild} />
-            <View style={s.rowActions}>
-              <Button label="Cancel" variant="ghost" onPress={() => setShowAddChild(false)} style={{ flex: 1 }} />
-              <Button label={addChildMut.isPending ? 'Saving…' : 'Add child'} variant="primary" icon={Check} loading={addChildMut.isPending} disabled={!newChild.givenName.trim() || addChildMut.isPending} onPress={() => addChildMut.mutate()} style={{ flex: 2 }} />
+            <View style={s.sheetHeader}>
+              <Text style={s.sheetTitle}>Add child</Text>
+              <TouchableOpacity onPress={() => setShowAddChild(false)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity>
             </View>
-            <View style={{ height: space.xl }} />
+            {mutError ? <ErrorBox msg={mutError} /> : null}
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <AddChildForm newChild={newChild} setNewChild={setNewChild} />
+              <View style={s.rowActions}>
+                <Button label="Cancel" variant="ghost" onPress={() => setShowAddChild(false)} style={{ flex: 1 }} />
+                <Button
+                  label={addChildMut.isPending ? 'Saving…' : 'Add child'}
+                  variant="primary" icon={Check} loading={addChildMut.isPending}
+                  disabled={!newChild.givenName.trim() || addChildMut.isPending}
+                  onPress={() => addChildMut.mutate()} style={{ flex: 2 }}
+                />
+              </View>
+              <View style={{ height: space.xl }} />
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -523,45 +598,30 @@ export function AdminFamilyBookingPage({ navigation }: any) {
         <Pressable style={s.backdrop} onPress={() => setShowAddFamily(false)}>
           <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
             <View style={s.sheetHandle} />
-            <View style={s.sheetHeader}><Text style={s.sheetTitle}>New family</Text><TouchableOpacity onPress={() => setShowAddFamily(false)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity></View>
+            <View style={s.sheetHeader}>
+              <Text style={s.sheetTitle}>New family</Text>
+              <TouchableOpacity onPress={() => setShowAddFamily(false)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity>
+            </View>
             <Text style={s.sheetDesc}>Create a family account without portal access.</Text>
             {mutError ? <ErrorBox msg={mutError} /> : null}
-            <AddFamilyForm newFamily={newFamily} setNewFamily={setNewFamily} />
-            <View style={s.rowActions}>
-              <Button label="Cancel" variant="ghost" onPress={() => setShowAddFamily(false)} style={{ flex: 1 }} />
-              <Button label={createFamilyMut.isPending ? 'Creating…' : 'Create family'} variant="primary" icon={Check} loading={createFamilyMut.isPending} disabled={!newFamily.parentName.trim() || createFamilyMut.isPending} onPress={() => createFamilyMut.mutate()} style={{ flex: 2 }} />
-            </View>
-            <View style={{ height: space.xl }} />
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <AddFamilyForm newFamily={newFamily} setNewFamily={setNewFamily} />
+              <View style={s.rowActions}>
+                <Button label="Cancel" variant="ghost" onPress={() => setShowAddFamily(false)} style={{ flex: 1 }} />
+                <Button
+                  label={createFamilyMut.isPending ? 'Creating…' : 'Create family'}
+                  variant="primary" icon={Check} loading={createFamilyMut.isPending}
+                  disabled={!newFamily.parentName.trim() || createFamilyMut.isPending}
+                  onPress={() => createFamilyMut.mutate()} style={{ flex: 2 }}
+                />
+              </View>
+              <View style={{ height: space.xl }} />
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
 
-      {/* ── Confirm booking modal ── */}
-      <Modal visible={!!confirmSession} transparent animationType="slide" onRequestClose={() => setConfirmSession(null)}>
-        <Pressable style={s.backdrop} onPress={() => setConfirmSession(null)}>
-          <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
-            <View style={s.sheetHandle} />
-            <View style={s.sheetHeader}><Text style={s.sheetTitle}>Confirm booking</Text><TouchableOpacity onPress={() => setConfirmSession(null)} hitSlop={12}><X size={18} color={colors.muted} /></TouchableOpacity></View>
-            <Text style={s.sheetDesc}>Booking on behalf of <Text style={{ fontWeight: '700', color: colors.ink }}>{familyName}</Text>.</Text>
-            {confirmSession && (
-              <View style={s.detailTable}>
-                <DetailRow label="Child" value={selectedChild?.name ?? '—'} />
-                <DetailRow label="Subject" value={confirmSession.subject} />
-                <DetailRow label="Date" value={new Date(confirmSession.starts_at).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} />
-                <DetailRow label="Time" value={new Date(confirmSession.starts_at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true })} />
-                <DetailRow label="Tutor" value={confirmSession.teacher_name} />
-                <DetailRow label="Cost" value={bookingMode === 'term' ? 'Term booking' : 'Individual — recorded as paid'} />
-              </View>
-            )}
-            {mutError ? <ErrorBox msg={mutError} /> : null}
-            <View style={s.rowActions}>
-              <Button label="Cancel" variant="ghost" onPress={() => setConfirmSession(null)} style={{ flex: 1 }} />
-              <Button label={bookClassMut.isPending ? 'Booking…' : 'Confirm booking'} variant="primary" icon={Check} loading={bookClassMut.isPending} disabled={bookClassMut.isPending} onPress={() => confirmSession && bookClassMut.mutate(confirmSession)} style={{ flex: 2 }} />
-            </View>
-            <View style={{ height: space.xl }} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* ── Confirm booking modal — rendered in book-class step above ── */}
     </View>
   );
 }
@@ -625,7 +685,14 @@ function TextField({ label, value, onChange, placeholder, keyboardType }: { labe
   return (
     <View style={{ flex: 1 }}>
       <Text style={s.fieldLabel}>{label}</Text>
-      <TextInput style={s.input} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} keyboardType={keyboardType} />
+      <TextInput
+        style={s.textInput}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        keyboardType={keyboardType}
+      />
     </View>
   );
 }
@@ -638,7 +705,7 @@ function YearPicker({ label, value, onChange }: { label: string; value: string; 
       <Text style={s.fieldLabel}>{label}</Text>
       <TouchableOpacity style={s.input} onPress={() => setOpen(v => !v)} activeOpacity={0.8}>
         <Text style={{ fontSize: 15, color: colors.ink }}>{value}</Text>
-        <Text style={{ color: colors.muted, fontSize: 12 }}>{open ? '▲' : '▼'}</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 20 }}>{open ? '▲' : '▼'}</Text>
       </TouchableOpacity>
       {open && (
         <View style={s.yearDropdown}>
@@ -765,7 +832,10 @@ const s = StyleSheet.create({
 
   // fields
   fieldLabel: { fontFamily: 'DMSans-Bold', fontSize: 12, color: colors.ink, marginBottom: 5 },
-  input: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 11, borderWidth: 1, borderColor: colors.line, minHeight: 46, fontSize: 15, color: colors.ink },
+  // textInput — for real TextInput components
+  textInput: { backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 11, borderWidth: 1, borderColor: colors.line, minHeight: 46, fontSize: 15, color: colors.ink },
+  // input — for YearPicker (TouchableOpacity that looks like a field)
+  input: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 11, borderWidth: 1, borderColor: colors.line, minHeight: 46 },
 
   yearDropdown: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, marginTop: 4, overflow: 'hidden' },
   yearOption: { paddingHorizontal: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.line },

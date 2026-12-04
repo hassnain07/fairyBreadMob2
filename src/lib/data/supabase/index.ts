@@ -42,6 +42,8 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getAllTerms: () => terms.getAllTerms(sb),
     getGating: (familyId) => terms.getGating(sb, familyId),
     adminAdjustCredits: (termId, delta, note) => terms.adminAdjustCredits(sb, termId, delta, note),
+    getSchoolTerms: () => terms.getSchoolTerms(sb),
+    createSchoolTerm: (label, start, end) => terms.createSchoolTerm(sb, label, start, end),
 
     // ── Catalog & sessions ────────────────────────────────
     getPrograms: () => catalog.getPrograms(sb),
@@ -93,8 +95,9 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     onMessagesChange: (convId, cb) => messaging.onMessagesChange(sb, convId, cb),
 
     // ── Settings & content ────────────────────────────────
-    getSettings: () => settings.getSettings(sb),
-    getDocuments: () => settings.getDocuments(sb),
+    getSettings:    () => settings.getSettings(sb),
+    updateSetting:  (key, value) => settings.updateSetting(sb, key, value),
+    getDocuments:   () => settings.getDocuments(sb),
 
     // ── Notifications & devices ───────────────────────────
     getNotifications: (limit) => notifications.getNotifications(sb, limit),
@@ -122,5 +125,8 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getAdminStats: () => admin.getAdminStats(sb),
     inviteStaff: (input) => admin.inviteStaff(sb, input),
     deleteMyAccount: () => admin.deleteMyAccount(sb),
+    getClosures: () => admin.getClosures(sb),
+    upsertClosure: (c) => admin.upsertClosure(sb, c),
+    deleteClosure: (id) => admin.deleteClosure(sb, id),
   };
 }

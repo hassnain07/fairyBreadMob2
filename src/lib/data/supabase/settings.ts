@@ -8,12 +8,19 @@ export async function getSettings(sb: AppSupabase): Promise<Record<string, unkno
 
   if (error) throw toAppError(error);
   
-  // Convert array of {key, value} to object
   const result: Record<string, unknown> = {};
-  (data ?? []).forEach(({ key, value }) => {
+  (data ?? []).forEach(({ key, value }: any) => {
     result[key] = value;
   });
   return result;
+}
+
+export async function updateSetting(sb: AppSupabase, key: string, value: unknown): Promise<void> {
+  const { error } = await sb
+    .from('app_settings')
+    .update({ value, updated_at: new Date().toISOString() })
+    .eq('key', key);
+  if (error) throw toAppError(error);
 }
 
 export async function getDocuments(sb: AppSupabase): Promise<Record<string, string>> {

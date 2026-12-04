@@ -1,10 +1,10 @@
 import type { Family, Child, ChildPatch, NewChild, EnrolmentInput } from '../../types/family';
-import type { Term, GatingSnapshot } from '../../types/term';
+import type { Term, GatingSnapshot, SchoolTerm } from '../../types/term';
 import type { ClassBooking, BookingCancelResult, Assessment, StudentReport, NewReport, AttendanceRecord } from '../../types/booking';
 import type { Payment, PaymentIntent, PriceQuote } from '../../types/payment';
 import type { Teacher, ClassSlot, ClassSession, ClassSlotInput, Program } from '../../types/teacher';
 import type { Conversation, ChatMessage, Notification, NotificationCategory, ConversationKind } from '../../types/message';
-import type { AdminStats } from '../../types/admin';
+import type { AdminStats, Closure } from '../../types/admin';
 import type { AuthUser } from '../../types/auth';
 import type { ShopProduct, ShopOrder, PlaceOrderInput, PlacedOrder, ShopStats, AdminShopProduct, ShopProductInput } from '../../types/shop';
 
@@ -36,6 +36,8 @@ export interface DataClient {
   getAllTerms(): Promise<Term[]>;
   getGating(familyId: string): Promise<GatingSnapshot>;
   adminAdjustCredits(termId: string, delta: number, note: string): Promise<Term>;
+  getSchoolTerms(): Promise<SchoolTerm[]>;
+  createSchoolTerm(label: string, startDate: string, endDate: string): Promise<SchoolTerm>;
 
   // ── Catalog & sessions ────────────────────────────────
   getPrograms(): Promise<Program[]>;
@@ -88,6 +90,7 @@ export interface DataClient {
 
   // ── Settings & content ───────────────────────────────
   getSettings(): Promise<Record<string, unknown>>;
+  updateSetting(key: string, value: unknown): Promise<void>;
   getDocuments(): Promise<Record<string, string>>;
 
   // ── Notifications & devices ───────────────────────────
@@ -114,6 +117,9 @@ export interface DataClient {
 
   // ── Admin ─────────────────────────────────────────────
   getAdminStats(): Promise<AdminStats>;
-  inviteStaff(input: { email: string; fullName: string; role: 'teacher' | 'admin'; subjects?: string[]; color?: string }): Promise<void>;
+  inviteStaff(input: { email: string; fullName: string; role: 'teacher' | 'admin'; subjects?: string[]; color?: string }): Promise<{ invited: boolean }>;
   deleteMyAccount(): Promise<void>;
+  getClosures(): Promise<Closure[]>;
+  upsertClosure(c: { id?: string; date: string; label: string }): Promise<Closure>;
+  deleteClosure(id: string): Promise<void>;
 }

@@ -11,8 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight, Minus, Plus, Search, X } from 'lucide-react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight, Search, X } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
@@ -108,12 +108,6 @@ function FamilyCard({ item, onPress }: { item: FamilyRow; onPress: () => void })
 // ── Detail sheet ──────────────────────────────────────────────────────────────
 
 function DetailSheet({ familyRow, onClose }: { familyRow: FamilyRow; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [showAdjust, setShowAdjust] = useState(false);
-  const [adjustDelta, setAdjustDelta] = useState('');
-  const [adjustNote, setAdjustNote] = useState('');
-  const [adjustError, setAdjustError] = useState('');
-
   const { data: children = [] } = useQuery({
     queryKey: qk.children(familyRow.id),
     queryFn:  () => dataClient.getChildren(familyRow.id),
@@ -133,23 +127,6 @@ function DetailSheet({ familyRow, onClose }: { familyRow: FamilyRow; onClose: ()
   });
 
   const activeTerm = terms.find(t => new Date(t.end_date) > new Date());
-
-  const { mutate: adjust, isPending: adjusting } = useMutation({
-    mutationFn: () => {
-      const delta = parseInt(adjustDelta, 10);
-      if (isNaN(delta) || delta === 0 || !adjustNote.trim() || !activeTerm) throw new Error('invalid_input');
-      return dataClient.adminAdjustCredits(activeTerm.id, delta, adjustNote.trim());
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.terms(familyRow.id) });
-      qc.invalidateQueries({ queryKey: ['gating', familyRow.id] });
-      setShowAdjust(false);
-      setAdjustDelta('');
-      setAdjustNote('');
-      setAdjustError('');
-    },
-    onError: (e: any) => setAdjustError(e?.message ?? 'Failed to adjust credits.'),
-  });
 
   const av = avColor(familyRow.colorIdx);
   const initials = familyRow.parent_name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -209,64 +186,6 @@ function DetailSheet({ familyRow, onClose }: { familyRow: FamilyRow; onClose: ()
               </View>
             )}
           </View>
-
-          {/* Adjust credits */}
-          {activeTerm && !showAdjust && (
-            <Button label="Adjust credits" variant="soft" onPress={() => { setShowAdjust(true); setAdjustError(''); }} />
-          )}
-
-          {activeTerm && showAdjust && (
-            <View style={styles.adjustWrap}>
-              <Text style={styles.adjustLabel}>Adjust credits <Text style={{ color: colors.pink }}>(note required)</Text></Text>
-              <View style={styles.adjustRow}>
-                <View style={styles.deltaWrap}>
-                  <TouchableOpacity
-                    style={styles.deltaBtn}
-                    onPress={() => setAdjustDelta(d => String((parseInt(d || '0', 10) || 0) - 1))}
-                    hitSlop={8}
-                  >
-                    <Minus size={14} color={colors.ink} />
-                  </TouchableOpacity>
-                  <TextInput
-                    style={styles.deltaInput}
-                    value={adjustDelta}
-                    onChangeText={setAdjustDelta}
-                    placeholder="0"
-                    placeholderTextColor={colors.muted}
-                    keyboardType="numbers-and-punctuation"
-                    textAlign="center"
-                  />
-                  <TouchableOpacity
-                    style={styles.deltaBtn}
-                    onPress={() => setAdjustDelta(d => String((parseInt(d || '0', 10) || 0) + 1))}
-                    hitSlop={8}
-                  >
-                    <Plus size={14} color={colors.ink} />
-                  </TouchableOpacity>
-                </View>
-                <TextInput
-                  style={[styles.deltaNote, { flex: 1 }]}
-                  value={adjustNote}
-                  onChangeText={setAdjustNote}
-                  placeholder="Reason (required)"
-                  placeholderTextColor={colors.muted}
-                />
-              </View>
-              {adjustError ? <View style={styles.errorBox}><Text style={styles.errorText}>{adjustError}</Text></View> : null}
-              <View style={styles.adjustActions}>
-                <Button label="Cancel" variant="ghost" onPress={() => setShowAdjust(false)} style={{ flex: 1 }} />
-                <Button
-                  label={adjusting ? 'Saving…' : 'Apply'}
-                  variant="primary"
-                  icon={Check}
-                  loading={adjusting}
-                  disabled={adjusting || !adjustDelta.trim() || !adjustNote.trim()}
-                  onPress={() => adjust()}
-                  style={{ flex: 2 }}
-                />
-              </View>
-            </View>
-          )}
 
           <View style={{ height: space.xl }} />
         </ScrollView>
@@ -433,16 +352,6 @@ const styles = StyleSheet.create({
   detailRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.line },
   detailLabel: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.muted },
   detailValue: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.ink, textAlign: 'right', flex: 1, marginLeft: space.md },
-
-  // adjust credits
-  adjustWrap: { backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md, gap: space.md, marginBottom: space.lg, borderWidth: 1, borderColor: colors.line },
-  adjustLabel: { fontFamily: 'DMSans-Bold', fontSize: 12, color: colors.ink },
-  adjustRow: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
-  deltaWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  deltaBtn: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  deltaInput: { width: 48, height: 44, textAlign: 'center', fontSize: 15, color: colors.ink, fontWeight: '700' },
-  deltaNote: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.line, fontSize: 14, color: colors.ink, minHeight: 44 },
-  adjustActions: { flexDirection: 'row', gap: space.md },
 
   errorBox: { backgroundColor: colors.error.bg, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.error.border },
   errorText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error.fg },

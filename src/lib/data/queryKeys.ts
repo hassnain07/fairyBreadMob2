@@ -12,6 +12,8 @@ export const qk = {
   programs: ['programs'] as const,
   teachers: ['teachers'] as const,
   classSlots: ['classSlots'] as const,
+  schoolTerms: ['schoolTerms'] as const,
+  closures: ['closures'] as const,
   sessions: (f?: object) => ['sessions', f ?? {}] as const,
   bookings: (familyId: string) => ['bookings', familyId] as const,
   allBookings: ['bookings', 'all'] as const,

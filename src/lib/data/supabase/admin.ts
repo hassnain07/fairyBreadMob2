@@ -1,5 +1,6 @@
 import type { AppSupabase } from '../../supabase';
-import type { AdminStats } from '../../../types/admin';
+import type { AdminStats, Closure } from '../../../types/admin';
+import { toAppError } from '../errors';
 import { rpc } from './rpc';
 
 export async function getAdminStats(sb: AppSupabase): Promise<AdminStats> {
@@ -18,8 +19,40 @@ export async function getAdminStats(sb: AppSupabase): Promise<AdminStats> {
 export async function inviteStaff(
   sb: AppSupabase,
   input: { email: string; fullName: string; role: 'teacher' | 'admin'; subjects?: string[]; color?: string }
-): Promise<void> {
-  throw new Error('Not yet implemented: inviteStaff (Edge Function)');
+): Promise<{ invited: boolean }> {
+  const { data, error } = await sb.functions.invoke('admin-invite-user', { body: input });
+  if (error) throw toAppError(error);
+  return (data as { invited: boolean }) ?? { invited: true };
+}
+
+export async function getClosures(sb: AppSupabase): Promise<Closure[]> {
+  const { data, error } = await sb
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'closures')
+    .maybeSingle();
+  if (error) throw toAppError(error);
+  return (data?.value as Closure[]) ?? [];
+}
+
+export async function upsertClosure(
+  sb: AppSupabase,
+  c: { id?: string; date: string; label: string }
+): Promise<Closure> {
+  const closure: Closure = { id: c.id ?? crypto.randomUUID(), date: c.date, label: c.label };
+  const { data: existing } = await sb.from('app_settings').select('value').eq('key', 'closures').maybeSingle();
+  const list: Closure[] = (existing?.value as Closure[]) ?? [];
+  const updated = c.id ? list.map(x => x.id === c.id ? closure : x) : [...list, closure];
+  const { error } = await sb.from('app_settings').update({ value: updated }).eq('key', 'closures');
+  if (error) throw toAppError(error);
+  return closure;
+}
+
+export async function deleteClosure(sb: AppSupabase, id: string): Promise<void> {
+  const { data: existing } = await sb.from('app_settings').select('value').eq('key', 'closures').maybeSingle();
+  const list: Closure[] = (existing?.value as Closure[]) ?? [];
+  const { error } = await sb.from('app_settings').update({ value: list.filter(x => x.id !== id) }).eq('key', 'closures');
+  if (error) throw toAppError(error);
 }
 
 export async function deleteMyAccount(sb: AppSupabase): Promise<void> {

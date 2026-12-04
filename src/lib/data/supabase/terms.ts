@@ -1,6 +1,6 @@
 import type { AppSupabase } from '../../supabase';
 import { toAppError } from '../errors';
-import type { Term, GatingSnapshot } from '../../../types/term';
+import type { Term, GatingSnapshot, SchoolTerm } from '../../../types/term';
 import { rpc } from './rpc';
 
 export async function getTerms(sb: AppSupabase, familyId: string): Promise<Term[]> {
@@ -57,4 +57,38 @@ function toTerm(r: any): Term {
     start_date: r.start_date,
     end_date: r.end_date,
   };
+}
+
+function toSchoolTerm(r: any): SchoolTerm {
+  return {
+    id: r.id,
+    label: r.label,
+    start_date: r.start_date,
+    end_date: r.end_date,
+    is_active: r.is_active ?? true,
+    created_at: r.created_at,
+  };
+}
+
+export async function getSchoolTerms(sb: AppSupabase): Promise<SchoolTerm[]> {
+  const { data, error } = await sb
+    .from('school_terms')
+    .select('*')
+    .order('start_date', { ascending: false });
+  if (error) throw toAppError(error);
+  return (data ?? []).map(toSchoolTerm);
+}
+
+export async function createSchoolTerm(
+  sb: AppSupabase,
+  label: string,
+  startDate: string,
+  endDate: string
+): Promise<SchoolTerm> {
+  const raw = await rpc<any>(sb, 'admin_create_school_term', {
+    p_label: label,
+    p_start_date: startDate,
+    p_end_date: endDate,
+  });
+  return toSchoolTerm(raw);
 }

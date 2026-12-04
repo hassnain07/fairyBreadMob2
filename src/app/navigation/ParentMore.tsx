@@ -214,11 +214,15 @@ function MenuRow({ item, onPress, isFirst, isLast }: {
 
 function MoreHubScreen({ navigation }: any) {
   const { signOut } = useAuth();
+  const insets = useSafeAreaInsets();
 
   return (
     <ScrollView
       style={hubStyles.root}
-      contentContainerStyle={hubStyles.content}
+      contentContainerStyle={[
+        hubStyles.content,
+        { paddingBottom: Math.max(insets.bottom + space.xl, space.huge) },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       {/* Profile card */}
@@ -256,7 +260,8 @@ const hubStyles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: space.lg,
-    gap: space.xl,
+    paddingTop:        space.xl,
+    gap:               space.xl,
   },
 
   // profile card

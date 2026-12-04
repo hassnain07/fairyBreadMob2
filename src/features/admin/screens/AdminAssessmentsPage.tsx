@@ -7,12 +7,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, ClipboardList, Plus, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Plus, X } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
@@ -131,6 +130,204 @@ function DetailSheet({ assessment, onClose, onComplete }: {
   );
 }
 
+// ── Inline date picker ─────────────────────────────────────────────────────────
+
+const MONTH_NAMES = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+];
+const WEEK_LABELS = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+function DatePicker({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Start the calendar on the month of the selected date or today
+  const initial = value ? new Date(value + 'T00:00:00') : today;
+  const [year, setYear]   = useState(initial.getFullYear());
+  const [month, setMonth] = useState(initial.getMonth());
+
+  const selected = value ? new Date(value + 'T00:00:00') : null;
+
+  function prevMonth() {
+    if (month === 0) { setMonth(11); setYear(y => y - 1); }
+    else             { setMonth(m => m - 1); }
+  }
+  function nextMonth() {
+    if (month === 11) { setMonth(0); setYear(y => y + 1); }
+    else              { setMonth(m => m + 1); }
+  }
+
+  // Build grid cells: leading nulls + days of month
+  const firstDow = new Date(year, month, 1).getDay(); // 0=Sun
+  const daysInM  = new Date(year, month + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array(firstDow).fill(null),
+    ...Array.from({ length: daysInM }, (_, i) => i + 1),
+  ];
+
+  function pickDay(day: number) {
+    const m = String(month + 1).padStart(2, '0');
+    const d = String(day).padStart(2, '0');
+    onChange(`${year}-${m}-${d}`);
+  }
+
+  const selDay   = selected?.getFullYear() === year && selected?.getMonth() === month ? selected.getDate() : null;
+  const todayDay = today.getFullYear() === year && today.getMonth() === month ? today.getDate() : null;
+
+  return (
+    <View style={calStyles.container}>
+      {/* Month navigation */}
+      <View style={calStyles.head}>
+        <TouchableOpacity style={calStyles.navBtn} onPress={prevMonth} hitSlop={8}>
+          <ChevronLeft size={16} color={colors.ink} />
+        </TouchableOpacity>
+        <Text style={calStyles.monthLabel}>{MONTH_NAMES[month]} {year}</Text>
+        <TouchableOpacity style={calStyles.navBtn} onPress={nextMonth} hitSlop={8}>
+          <ChevronRight size={16} color={colors.ink} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Week day labels */}
+      <View style={calStyles.weekRow}>
+        {WEEK_LABELS.map(w => (
+          <Text key={w} style={calStyles.weekLabel}>{w}</Text>
+        ))}
+      </View>
+
+      {/* Day grid */}
+      <View style={calStyles.grid}>
+        {cells.map((day, i) => {
+          if (!day) return <View key={`e-${i}`} style={calStyles.cell} />;
+          const isSel   = day === selDay;
+          const isToday = day === todayDay;
+          return (
+            <TouchableOpacity
+              key={day}
+              style={calStyles.cell}
+              onPress={() => pickDay(day)}
+              activeOpacity={0.7}
+            >
+              <View style={[
+                calStyles.dayInner,
+                isSel   && calStyles.daySelected,
+                !isSel && isToday && calStyles.dayToday,
+              ]}>
+                <Text style={[
+                  calStyles.dayText,
+                  isSel   && calStyles.dayTextSelected,
+                  !isSel && isToday && calStyles.dayTextToday,
+                ]}>
+                  {day}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* Selected display */}
+      {value ? (
+        <Text style={calStyles.selectedLabel}>
+          Selected: {new Date(value + 'T00:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        </Text>
+      ) : (
+        <Text style={calStyles.selectedLabel}>No date selected</Text>
+      )}
+    </View>
+  );
+}
+
+const calStyles = StyleSheet.create({
+  container: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: space.md,
+    marginTop: 4,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.sm,
+  },
+  navBtn: {
+    width: 32, height: 32,
+    borderRadius: 8,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  monthLabel: {
+    fontFamily: 'DMSans-Bold',
+    fontSize: 14,
+    color: colors.ink,
+  },
+  weekRow: {
+    flexDirection: 'row',
+    marginBottom: 4,
+  },
+  weekLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: 'DMSans-Bold',
+    fontSize: 10,
+    color: colors.mutedSoft,
+    letterSpacing: 0.5,
+    paddingVertical: 4,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  cell: {
+    width: `${100 / 7}%` as any,
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 2,
+  },
+  dayInner: {
+    width: 32, height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  daySelected: {
+    backgroundColor: colors.pink,
+  },
+  dayToday: {
+    backgroundColor: colors.pinkSoft,
+    borderWidth: 1,
+    borderColor: colors.pink,
+  },
+  dayText: {
+    fontFamily: 'DMSans-Regular',
+    fontSize: 13,
+    color: colors.ink,
+    includeFontPadding: false,
+  },
+  dayTextSelected: {
+    fontFamily: 'DMSans-Bold',
+    color: '#fff',
+  },
+  dayTextToday: {
+    fontFamily: 'DMSans-SemiBold',
+    color: colors.pink,
+  },
+  selectedLabel: {
+    fontFamily: 'DMSans-Regular',
+    fontSize: 11,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: space.sm,
+  },
+});
+
 // ── Schedule sheet ────────────────────────────────────────────────────────────
 
 function ScheduleSheet({ onClose, onSuccess }: { onClose: () => void; onSuccess: (msg: string) => void }) {
@@ -246,15 +443,8 @@ function ScheduleSheet({ onClose, onSuccess }: { onClose: () => void; onSuccess:
 
           {/* Date */}
           <View style={{ marginTop: space.md }}>
-            <Text style={styles.fieldLabel}>Date (YYYY-MM-DD)</Text>
-            <TextInput
-              style={styles.input}
-              value={form.date}
-              onChangeText={v => setForm(f => ({ ...f, date: v }))}
-              placeholder="e.g. 2025-06-15"
-              placeholderTextColor={colors.muted}
-              keyboardType="numbers-and-punctuation"
-            />
+            <Text style={styles.fieldLabel}>Date</Text>
+            <DatePicker value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} />
           </View>
 
           {/* Time */}
