@@ -4,11 +4,6 @@ import { toAppError } from '../errors';
 import { rpc } from './rpc';
 import { toClassBooking } from './mappers';
 
-/**
- * Shared select for class_bookings — the nested class → program/teacher join
- * is required so toClassSession can resolve subject + teacher_name.
- * Matches the web portal's BOOKING_SELECT exactly.
- */
 const BOOKING_SELECT =
   '*, child:children(id,name,initials), session:class_sessions(*, class:classes(teacher_id, program:programs(name,color), teacher:teachers(name,color)))';
 
@@ -57,40 +52,10 @@ export async function bookClassSession(
   return toClassBooking(result);
 }
 
-export async function joinWaitlist(
-  sb: AppSupabase,
-  childId: string,
-  sessionId: string
-): Promise<ClassBooking> {
-  const result = await rpc<any>(sb, 'join_waitlist', {
-    p_child_id: childId,
-    p_session_id: sessionId,
-  });
-  return toClassBooking(result);
-}
-
 export async function cancelBooking(
   sb: AppSupabase,
-  bookingId: string,
-  opts?: { restoreCredit?: boolean }
+  bookingId: string
 ): Promise<BookingCancelResult> {
-  const result = await rpc<any>(sb, 'cancel_booking', {
-    p_booking_id: bookingId,
-    p_restore_credit: opts?.restoreCredit ?? null,
-  });
-  return {
-    credit_restored: result.credit_restored,
-    within_window: result.within_window,
-  };
-}
-
-export async function getWaitingList(sb: AppSupabase): Promise<ClassBooking[]> {
-  const { data, error } = await sb
-    .from('class_bookings')
-    .select(BOOKING_SELECT)
-    .eq('status', 'waiting_list')
-    .order('created_at');
-
-  if (error) throw toAppError(error);
-  return (data ?? []).map(toClassBooking);
+  const result = await rpc<any>(sb, 'cancel_booking', { p_booking_id: bookingId });
+  return { cancelled: result.cancelled ?? true };
 }

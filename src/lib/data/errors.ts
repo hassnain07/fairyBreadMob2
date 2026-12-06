@@ -11,11 +11,20 @@ const COPY: Record<string, string> = {
   child_not_enrolled: 'Please complete enrolment for this child first.',
   session_unavailable: 'That class is no longer available.',
   session_started: 'That class has already started.',
-  session_outside_term: 'That class falls after your term ends. You can book it as an individual class.',
-  no_term_ever: 'Purchase a term to unlock class bookings.',
-  term_expired: 'Your term has ended. Renew to book with credits.',
-  no_credits: "You've used all your credits for this term.",
-  class_full: "Sorry, that class just filled up. You can join the waiting list.",
+  session_outside_term: "That class isn't part of a term you've purchased.",
+  no_term_ever: 'Buy a term first to unlock classes.',
+  term_expired: 'Your term has ended. Buy the next term, or buy a single class.',
+  term_active: "Your current term already includes every class, so a single class can't be bought right now.",
+  already_unlocked: 'That class is already included in a term you own.',
+  already_purchased: 'You have already bought this class — you can book it for your children.',
+  payment_pending: 'A payment for this is already waiting to be verified.',
+  term_not_available: 'That term is not open for purchase.',
+  term_already_purchased: 'You have already bought that term.',
+  term_overlap: 'This term overlaps an existing term.',
+  term_label_exists: 'A term with that name already exists.',
+  invalid_term_length: 'A term must be exactly 10 weeks.',
+  no_class_for_subject: 'There is no active class for that subject yet.',
+  class_full: 'Sorry, that class is full.',
   already_booked: 'This child is already booked into that class.',
   booking_not_found: "We couldn't find that booking.",
   already_cancelled: 'This booking was already cancelled.',
@@ -24,10 +33,11 @@ const COPY: Record<string, string> = {
   proof_missing: 'Please attach your proof of payment and try again.',
   consent_required: 'Please agree to all three documents to continue.',
   signature_required: 'Please type your full name as a signature.',
-  seat_unavailable: "That seat is no longer available — please contact the family.",
+  seat_unavailable: 'That seat is no longer available. Please reject this payment and contact the family.',
   class_has_bookings: 'This class has upcoming bookings. Cancel the sessions first.',
   invalid_input: 'Some of the details look wrong. Please check and try again.',
   invalid_message: 'Messages must be between 1 and 4000 characters.',
+  duplicate: 'That already exists.',
   // shop
   out_of_stock: 'Sorry — one or more items just sold out. Please review your cart.',
   product_unavailable: 'One of the items in your cart is no longer available.',
@@ -49,7 +59,7 @@ export function toAppError(e: unknown): AppError {
   if (COPY[msg]) return new AppError(msg, COPY[msg], e);
   if (err?.code === '42501' || err?.status === 403)
     return new AppError('forbidden', COPY.forbidden, e);
-  if (err?.code === '23505') return new AppError('duplicate', 'That already exists.', e);
+  if (err?.code === '23505') return new AppError('duplicate', COPY.duplicate, e);
   if (/Invalid login credentials/i.test(msg))
     return new AppError('bad_login', 'Incorrect email or password. Please try again.', e);
   if (

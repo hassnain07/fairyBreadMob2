@@ -44,7 +44,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { TermCreditMeter } from '@/components/domain/TermCreditMeter';
 import { useBookings } from '../hooks/useBookings';
 import { useFamilyGating } from '../hooks/useFamilyGating';
-import { useTerms } from '../hooks/useTerms';
+import { useSchoolTerms } from '../hooks/useSchoolTerms';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
 import { getActiveTerm } from '@/lib/utils/termUtils';
@@ -135,14 +135,9 @@ function BookingCard({
               <Text style={[bc.statusText, { color: colors.status.success.fg }]}>Confirmed</Text>
             </View>
           )}
-          {booking.status === 'waiting_list' && (
-            <View style={[bc.statusBadge, { backgroundColor: colors.status.pending.bg }]}>
-              <Text style={[bc.statusText, { color: colors.status.pending.fg }]}>On waiting list</Text>
-            </View>
-          )}
           {booking.status === 'pending_payment' && (
             <View style={[bc.statusBadge, { backgroundColor: colors.status.pending.bg }]}>
-              <Text style={[bc.statusText, { color: colors.status.pending.fg }]}>Awaiting payment</Text>
+              <Text style={[bc.statusText, { color: colors.status.pending.fg }]}>Awaiting payment check</Text>
             </View>
           )}
 
@@ -211,17 +206,16 @@ export function BookingsPage({ navigation }: Props) {
   /* ── queries ── */
   const { data: bookings = [], isLoading } = useBookings(familyId);
   const { data: gating                   } = useFamilyGating(familyId);
-  const { data: terms = [] } = useTerms(familyId);
-  const activeTerm = useMemo(() => getActiveTerm(terms), [terms]);
+  const { data: schoolTerms = [] } = useSchoolTerms();
+  const activeTerm = useMemo(() => getActiveTerm(schoolTerms), [schoolTerms]);
 
   /* ── cancel mutation (matches web exactly) ── */
   const { mutate: doCancel, isPending: cancelling } = useMutation({
     mutationFn: (id: string) => dataClient.cancelBooking(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.bookings(familyId ?? '') });
-      queryClient.invalidateQueries({ queryKey: qk.terms(familyId ?? '') });
       queryClient.invalidateQueries({ queryKey: qk.sessions() });
-      queryClient.invalidateQueries({ queryKey: ['family-gating', familyId] });
+      queryClient.invalidateQueries({ queryKey: qk.gating(familyId ?? '') });
       setCancellingId(null);
       setCancelError('');
       setCancelBanner('Booking cancelled.');
@@ -325,7 +319,7 @@ export function BookingsPage({ navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={s.policyLabel}>Cancellation policy</Text>
             <Text style={s.policyBody}>
-              Cancel 24+ hours before your session to keep your spot available for others.
+              You can cancel any time before the class starts.
             </Text>
           </View>
         </View>
@@ -356,7 +350,7 @@ export function BookingsPage({ navigation }: Props) {
 
             <Text style={s.modalTitle}>Cancel booking?</Text>
             <Text style={s.modalSub}>
-              If you cancel more than 24 hours before the session, your booking will be removed.
+              Your booking will be removed. You can rebook if a spot is still available.
             </Text>
 
             {cancelError ? (

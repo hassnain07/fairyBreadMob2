@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,8 +12,9 @@ import {
   Animated,
   Platform,
 } from 'react-native';
-import { format } from 'date-fns';
+import { format, parseISO, subDays } from 'date-fns';
 import { enAU } from 'date-fns/locale';
+import { v4 as uuid } from 'uuid';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CircleDollarSign,
@@ -23,7 +24,6 @@ import {
   Plus,
   X,
   ArrowRight,
-  ChevronRight,
 } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
@@ -32,8 +32,14 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ProofPicker, type ProofFile } from '@/components/ui/ProofPicker';
 import { usePayments } from '../hooks/usePayments';
 import { useFamilyGating } from '../hooks/useFamilyGating';
+import { useTerms } from '../hooks/useTerms';
 import { dataClient } from '@/lib/data/client';
 import type { Payment, PaymentIntent } from '@/types/payment';
+import type { SchoolTerm } from '@/types/term';
+
+// What the purchase sheet is opened with (the proof is added inside the sheet).
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type SheetIntent = DistributiveOmit<PaymentIntent, 'proof'>;
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -41,9 +47,20 @@ function formatMoney(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+/** end_date is exclusive in the database, so the last day of a term is end_date - 1. */
+function formatTermRange(start: string, endExclusive: string) {
+  const s = parseISO(start);
+  const e = subDays(parseISO(endExclusive), 1);
+  return `${format(s, 'd MMM', { locale: enAU })} – ${format(e, 'd MMM yyyy', { locale: enAU })}`;
+}
+
+function todayIso() {
+  return format(new Date(), 'yyyy-MM-dd');
+}
+
 function paymentLabel(p: Payment): string {
   if (p.type === 'individual_class') {
-    return `${p.details.subject ?? 'Individual class'}${p.details.child_name ? ` — ${p.details.child_name}` : ''}`;
+    return `${p.details.subject ?? 'Single class'}${p.details.child_name ? ` — ${p.details.child_name}` : ''}`;
   }
   if (p.type === 'assessment') {
     return `Assessment${p.details.child_name ? ` — ${p.details.child_name}` : ''}`;
@@ -92,12 +109,10 @@ function PaymentCard({ payment, onPress }: PaymentCardProps) {
       onPress={() => onPress(payment)}
       activeOpacity={0.7}
     >
-      {/* Icon */}
       <View style={[styles.cardIcon, { backgroundColor: bg }]}>
         <CircleDollarSign size={20} color={color} />
       </View>
 
-      {/* Label + ref + date */}
       <View style={styles.cardBody}>
         <Text style={[type.small, styles.cardTitle]} numberOfLines={1}>
           {paymentLabel(payment)}
@@ -112,7 +127,6 @@ function PaymentCard({ payment, onPress }: PaymentCardProps) {
         )}
       </View>
 
-      {/* Amount + status */}
       <View style={styles.cardRight}>
         <Text style={[type.bodyStrong, { color: colors.ink, textAlign: 'right' }]}>
           {formatMoney(payment.total_cents)}
@@ -135,66 +149,63 @@ function PaymentDetailSheet({ payment, onClose }: DetailSheetProps) {
   const isAssessment = payment.type === 'assessment';
   const date = format(new Date(payment.created_at), 'd MMMM yyyy', { locale: enAU });
 
-  const rows: { label: string; value: React.ReactNode }[] = [];
+  const rows: { label: string; value: string }[] = [];
 
   if ((isClass || isAssessment) && payment.details.child_name) {
     rows.push({ label: 'Child', value: payment.details.child_name });
   }
   if (isClass) {
-    if (payment.details.subject) rows.push({ label: 'Subject',  value: payment.details.subject });
-    if (payment.details.day)     rows.push({ label: 'Day',      value: payment.details.day });
-    if (payment.details.time)    rows.push({ label: 'Time',     value: payment.details.time });
-    if (payment.details.tutor)   rows.push({ label: 'Tutor',    value: payment.details.tutor });
+    if (payment.details.subject) rows.push({ label: 'Subject', value: payment.details.subject });
+    if (payment.details.day)     rows.push({ label: 'Day',     value: payment.details.day });
+    if (payment.details.time)    rows.push({ label: 'Time',    value: payment.details.time });
+    if (payment.details.tutor)   rows.push({ label: 'Tutor',   value: payment.details.tutor });
   }
-  if (!isClass && !isAssessment && payment.term_label) {
-    rows.push({ label: 'Term', value: payment.term_label });
+  if (!isClass && !isAssessment) {
+    if (payment.term_label) rows.push({ label: 'Term', value: payment.term_label });
+    if (payment.details.start_date && payment.details.end_date) {
+      rows.push({ label: 'Dates', value: formatTermRange(payment.details.start_date, payment.details.end_date) });
+    }
   }
-  rows.push({ label: 'Reference',     value: payment.reference });
+  rows.push({ label: 'Reference',      value: payment.reference });
   rows.push({ label: 'Date submitted', value: date });
-  rows.push({ label: 'Amount',        value: formatMoney(payment.amount_cents) });
-  rows.push({ label: 'GST',           value: formatMoney(payment.gst_cents) });
-  rows.push({ label: 'Total',         value: `${formatMoney(payment.total_cents)} AUD` });
+  rows.push({ label: 'Amount',         value: formatMoney(payment.amount_cents) });
+  rows.push({ label: 'GST',            value: formatMoney(payment.gst_cents) });
+  rows.push({ label: 'Total',          value: `${formatMoney(payment.total_cents)} AUD` });
 
   return (
     <Pressable style={styles.backdrop} onPress={onClose}>
       <Pressable style={[styles.sheet, shadow.sheet]} onPress={e => e.stopPropagation()}>
-        {/* Handle */}
         <View style={styles.sheetHandle} />
 
-        {/* Close button */}
         <TouchableOpacity style={styles.sheetClose} onPress={onClose} hitSlop={12}>
           <X size={18} color={colors.muted} />
         </TouchableOpacity>
 
         <ScrollView showsVerticalScrollIndicator={false}>
-          {/* Icon + heading */}
           <View style={styles.sheetHeader}>
             <View style={styles.sheetIconWrap}>
               <CircleDollarSign size={24} color={colors.pink} />
             </View>
             <Text style={[type.h2, { color: colors.ink, textAlign: 'center', marginTop: space.md }]}>
-              {isClass ? 'Individual class payment' : isAssessment ? 'Assessment payment' : 'Term payment'}
+              {isClass ? 'Single class payment' : isAssessment ? 'Assessment payment' : 'Term payment'}
             </Text>
           </View>
 
-          {/* Detail rows */}
           <View style={styles.detailTable}>
             {rows.map(({ label, value }) => (
               <View key={label} style={styles.detailRow}>
                 <Text style={[type.small, { color: colors.muted, flex: 1 }]}>{label}</Text>
                 <Text style={[type.small, { color: colors.ink, fontWeight: '600', textAlign: 'right', flex: 1.5 }]}>
-                  {typeof value === 'string' ? value : value}
+                  {value}
                 </Text>
               </View>
             ))}
-            {/* Status row */}
             <View style={styles.detailRow}>
               <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Status</Text>
               <View style={{ flex: 1.5, alignItems: 'flex-end' }}>
                 <StatusBadge status={payment.status} />
               </View>
             </View>
-            {/* Receipt row */}
             {payment.proof_filename && (
               <View style={styles.detailRow}>
                 <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Receipt</Text>
@@ -206,7 +217,6 @@ function PaymentDetailSheet({ payment, onClose }: DetailSheetProps) {
                 </View>
               </View>
             )}
-            {/* Rejection note */}
             {payment.review_note && payment.status === 'rejected' && (
               <View style={styles.detailRow}>
                 <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Rejection note</Text>
@@ -217,12 +227,11 @@ function PaymentDetailSheet({ payment, onClose }: DetailSheetProps) {
             )}
           </View>
 
-          {/* Pending notice */}
           {payment.status === 'pending' && (
             <View style={styles.pendingNote}>
               <Clock3 size={15} color={colors.status.pending.fg} />
               <Text style={[type.small, { color: colors.status.pending.fg, flex: 1, marginLeft: space.sm }]}>
-                Your payment is being reviewed. We'll notify you once it's verified — usually within 1–2 business days.
+                Your payment is waiting for admin verification. We'll notify you once it's verified.
               </Text>
             </View>
           )}
@@ -239,7 +248,7 @@ function PaymentDetailSheet({ payment, onClose }: DetailSheetProps) {
 // ─── PurchaseSheet ────────────────────────────────────────────────────────────
 
 type PurchaseSheetProps = {
-  intent: PaymentIntent;
+  intent: SheetIntent;
   onDone: () => void;
   onCancel: () => void;
 };
@@ -250,6 +259,12 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
   const [step, setStep] = useState<'invoice' | 'proof'>('invoice');
   const [proofFile, setProofFile] = useState<ProofFile | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [schoolTermId, setSchoolTermId] = useState<string | undefined>(
+    intent.type === 'term' ? intent.schoolTermId : undefined
+  );
+
+  // One payment id for the whole sheet, so a retry after a failure re-uses the same storage path.
+  const paymentIdRef = useRef<string>(uuid());
 
   // Price quote
   const { data: quote, isLoading: quoteLoading } = useQuery({
@@ -274,25 +289,65 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
     staleTime: 5 * 60_000,
   });
 
+  // School terms that can still be bought (term purchases only)
+  const isTerm = intent.type === 'term';
+  const { data: schoolTerms = [], isLoading: termsLoading } = useQuery<SchoolTerm[]>({
+    queryKey: ['school-terms'],
+    queryFn:  () => dataClient.getSchoolTerms(),
+    enabled:  isTerm,
+    staleTime: 60_000,
+  });
+  const { data: ownedTerms = [] } = useTerms(familyId);
+  const { data: payments = [] } = usePayments(familyId);
+
+  const purchasable = useMemo(() => {
+    const today = todayIso();
+    const owned = new Set(ownedTerms.map((t: any) => t.school_term_id));
+    const pending = new Set(
+      payments.filter(p => p.type === 'term' && p.status === 'pending').map(p => p.school_term_id)
+    );
+    return schoolTerms
+      .filter(st => st.is_active && st.end_date > today && !owned.has(st.id) && !pending.has(st.id))
+      .sort((a, b) => a.start_date.localeCompare(b.start_date));
+  }, [schoolTerms, ownedTerms, payments]);
+
+  // Pre-select the earliest open term
+  useEffect(() => {
+    if (isTerm && !schoolTermId && purchasable.length > 0) setSchoolTermId(purchasable[0].id);
+  }, [isTerm, schoolTermId, purchasable]);
+
+  const selectedTerm = purchasable.find(t => t.id === schoolTermId);
+
   const bank = (settings as any)?.public_info?.bank ?? {};
   const refCode = family?.reference_code ?? familyId ?? '';
   const suffix  = intent.type === 'term' ? 'TERM' : intent.type === 'individual_class' ? 'CLASS' : 'ASSESS';
   const reference = `${refCode}-${suffix}`;
 
   const typeLabel =
-    intent.type === 'term'             ? 'Term payment'     :
-    intent.type === 'individual_class' ? 'Individual class' : 'Assessment';
+    intent.type === 'term'             ? 'Term payment'  :
+    intent.type === 'individual_class' ? 'Single class'  : 'Assessment';
+
+  const canContinue = !isTerm || !!selectedTerm;
 
   const { mutate: submit, isPending: submitting } = useMutation({
     mutationFn: async () => {
       if (!proofFile) throw new Error('Please attach your proof of payment.');
-      const blob = await (await fetch(proofFile.uri)).blob();
-      const file = new File([blob], proofFile.name, { type: blob.type || 'application/octet-stream' });
-      return dataClient.submitPayment({ ...intent, proof: file } as any);
+      if (isTerm && !schoolTermId) throw new Error('Please choose a term.');
+      const full = {
+        ...intent,
+        paymentId: paymentIdRef.current,
+        ...(isTerm ? { schoolTermId } : {}),
+        proof: proofFile,            // pass the picked file UNCHANGED — the data layer uploads the real bytes
+      } as PaymentIntent;
+      return dataClient.submitPayment(full);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['payments', familyId] });
-      qc.invalidateQueries({ queryKey: ['family-gating', familyId] });
+      // broad prefixes so every screen that shows payments / access refreshes
+      qc.invalidateQueries({ queryKey: ['payments'] });
+      qc.invalidateQueries({ queryKey: ['family-gating'] });
+      qc.invalidateQueries({ queryKey: ['gating'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
+      qc.invalidateQueries({ queryKey: ['assessments'] });
       onDone();
     },
     onError: (e: any) => setSubmitError(e?.message ?? 'Failed to submit payment'),
@@ -303,12 +358,13 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
       <Pressable style={[styles.sheet, shadow.sheet]} onPress={e => e.stopPropagation()}>
         <View style={styles.sheetHandle} />
 
-        {/* Header row */}
         <View style={styles.purchaseHeader}>
           <View>
             <Text style={[type.eyebrow, { color: colors.pink }]}>{typeLabel}</Text>
             <Text style={[type.h2, { color: colors.ink, marginTop: 2 }]}>
-              {intent.type === 'term' ? '10-week term package' : 'Class payment'}
+              {intent.type === 'term'
+                ? selectedTerm ? selectedTerm.label : '10-week term'
+                : intent.type === 'individual_class' ? 'Single class' : 'Assessment'}
             </Text>
           </View>
           <TouchableOpacity onPress={onCancel} hitSlop={12}>
@@ -320,6 +376,53 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
           {/* ── Step 1: Invoice ─────────────────────────────────────── */}
           {step === 'invoice' && (
             <>
+              {/* Term picker */}
+              {isTerm && (
+                <View style={{ marginBottom: space.md }}>
+                  <Text style={[type.eyebrow, { color: colors.muted, marginBottom: space.xs }]}>Choose term</Text>
+                  {termsLoading ? (
+                    <Skeleton height={56} borderRadius={radius.md} />
+                  ) : purchasable.length === 0 ? (
+                    <View style={extra.noTerm}>
+                      <Text style={[type.small, { color: colors.muted }]}>
+                        No term is open for purchase yet. Please check back soon.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={{ gap: space.sm }}>
+                      {purchasable.map(st => {
+                        const selected = st.id === schoolTermId;
+                        return (
+                          <TouchableOpacity
+                            key={st.id}
+                            style={[extra.termOption, selected && extra.termOptionSelected]}
+                            onPress={() => setSchoolTermId(st.id)}
+                            activeOpacity={0.8}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text style={[type.bodyStrong, { color: colors.ink }]}>{st.label}</Text>
+                              <Text style={[type.caption, { color: colors.muted, marginTop: 2 }]}>
+                                {formatTermRange(st.start_date, st.end_date)} · 10 weeks
+                              </Text>
+                            </View>
+                            {selected && <Check size={18} color={colors.pink} />}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                  <Text style={[type.caption, { color: colors.muted, marginTop: space.sm }]}>
+                    Unlocks every class in this term for all your children.
+                  </Text>
+                </View>
+              )}
+
+              {intent.type === 'individual_class' && (
+                <Text style={[type.caption, { color: colors.muted, marginBottom: space.md }]}>
+                  Once approved, all your children can book this class.
+                </Text>
+              )}
+
               {quoteLoading ? (
                 <View style={{ gap: space.md }}>
                   <Skeleton height={20} borderRadius={radius.md} />
@@ -328,12 +431,13 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
                 </View>
               ) : quote ? (
                 <>
-                  {/* Invoice lines */}
                   <View style={styles.invoiceBox}>
                     {intent.type === 'term' ? (
                       <>
                         <View style={styles.invoiceLine}>
-                          <Text style={[type.small, { color: colors.muted }]}>10-week term</Text>
+                          <Text style={[type.small, { color: colors.muted }]}>
+                            Term fee{selectedTerm ? ` — ${selectedTerm.label}` : ''}
+                          </Text>
                           <Text style={[type.small, { color: colors.ink, fontWeight: '600' }]}>
                             {formatMoney(quote.base_cents)}
                           </Text>
@@ -349,7 +453,9 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
                       </>
                     ) : (
                       <View style={styles.invoiceLine}>
-                        <Text style={[type.small, { color: colors.muted }]}>Class fee</Text>
+                        <Text style={[type.small, { color: colors.muted }]}>
+                          {intent.type === 'individual_class' ? 'Class fee' : 'Assessment fee'}
+                        </Text>
                         <Text style={[type.small, { color: colors.ink, fontWeight: '600' }]}>
                           {formatMoney(quote.amount_cents)}
                         </Text>
@@ -363,7 +469,7 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
                       <Text style={[type.small, { color: colors.ink }]}>{formatMoney(quote.amount_cents)}</Text>
                     </View>
                     <View style={styles.invoiceLine}>
-                      <Text style={[type.small, { color: colors.muted }]}>GST (10%)</Text>
+                      <Text style={[type.small, { color: colors.muted }]}>GST</Text>
                       <Text style={[type.small, { color: colors.ink }]}>{formatMoney(quote.gst_cents)}</Text>
                     </View>
 
@@ -400,7 +506,7 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
                     <View style={styles.bankRow}>
                       <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Account number</Text>
                       <Text style={[type.small, { color: colors.ink, fontWeight: '600' }]}>
-                        {bank.account ?? '—'}
+                        {bank.account_number ?? '—'}
                       </Text>
                     </View>
                     <View style={styles.bankRow}>
@@ -417,6 +523,7 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
                       variant="primary"
                       icon={Check}
                       onPress={() => setStep('proof')}
+                      disabled={!canContinue}
                       fullWidth
                     />
                     <Button label="Cancel" variant="ghost" onPress={onCancel} fullWidth />
@@ -456,7 +563,7 @@ function PurchaseSheet({ intent, onDone, onCancel }: PurchaseSheetProps) {
                   label={submitting ? 'Submitting…' : 'Submit proof'}
                   variant="primary"
                   icon={ArrowRight}
-                  onPress={() => submit()}
+                  onPress={() => { setSubmitError(null); submit(); }}
                   disabled={!proofFile || submitting}
                   loading={submitting}
                   fullWidth
@@ -484,17 +591,20 @@ export function PaymentsPage() {
   const { familyId } = useAuth();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing]         = useState(false);
-  const [activeIntent, setActiveIntent]     = useState<PaymentIntent | null>(null);
+  const [activeIntent, setActiveIntent]     = useState<SheetIntent | null>(null);
   const [viewingPayment, setViewingPayment] = useState<Payment | null>(null);
 
   const { data: payments = [], isLoading: paymentsLoading } = usePayments(familyId);
   const { data: gating,         isLoading: gatingLoading }  = useFamilyGating(familyId);
+  const { data: ownedTerms = [] }                           = useTerms(familyId);
 
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await queryClient.invalidateQueries({ queryKey: ['payments',      familyId] });
-      await queryClient.invalidateQueries({ queryKey: ['family-gating', familyId] });
+      await queryClient.invalidateQueries({ queryKey: ['payments'] });
+      await queryClient.invalidateQueries({ queryKey: ['family-gating'] });
+      await queryClient.invalidateQueries({ queryKey: ['gating'] });
+      await queryClient.invalidateQueries({ queryKey: ['terms'] });
     } finally {
       setRefreshing(false);
     }
@@ -511,15 +621,23 @@ export function PaymentsPage() {
     [payments]
   );
 
+  // The term running today (end_date is exclusive)
+  const currentTerm = useMemo(() => {
+    const today = todayIso();
+    return ownedTerms.find((t: any) => t.start_date <= today && t.end_date > today);
+  }, [ownedTerms]);
+
   const hasActiveTerm = gating?.state === 'ACTIVE_TERM';
   const isExpired     = gating?.state === 'TERM_EXPIRED';
-  const canPurchase   = gating?.state !== 'ACTIVE_TERM';
+  // The backend tells us whether another school term is open for this family. Fall back to the old rule
+  // if an older gating payload has no such field.
+  const canBuyTerm    = (gating as any)?.can_buy_term ?? gating?.state !== 'ACTIVE_TERM';
 
   const isLoading = paymentsLoading || gatingLoading;
 
   const handleStartPurchase = () => {
     if (!familyId) return;
-    setActiveIntent({ type: 'term', familyId } as any);
+    setActiveIntent({ type: 'term', familyId });
   };
 
   const handleFlowDone = () => setActiveIntent(null);
@@ -534,7 +652,6 @@ export function PaymentsPage() {
         {/* ── Header highlight ──────────────────────────────────── */}
         <View style={[styles.highlightCard, shadow.card]}>
           <View style={styles.highlightTop}>
-            {/* Left: label + heading + summary */}
             <View style={styles.highlightLeft}>
               <Text style={[type.eyebrow, { color: colors.pink, marginBottom: space.xs }]}>
                 Payment history
@@ -549,7 +666,6 @@ export function PaymentsPage() {
               </Text>
             </View>
 
-            {/* Right: total paid pill */}
             {payments.length > 0 && (
               <View style={styles.totalPill}>
                 <Text style={[type.caption, { color: colors.muted, letterSpacing: 0.5 }]}>TOTAL PAID</Text>
@@ -559,21 +675,28 @@ export function PaymentsPage() {
             )}
           </View>
 
-          {/* Active term strip */}
-          {hasActiveTerm && gating?.end_date && (
+          {/* Current term strip */}
+          {currentTerm && (
             <View style={styles.activeTermStrip}>
               <Check size={14} color={colors.teal} />
               <Text style={[type.small, { color: colors.teal, fontWeight: '600', marginLeft: space.sm, flex: 1 }]}>
-                Active term · ends {format(new Date(gating.end_date), 'd MMM yyyy', { locale: enAU })}
+                {(currentTerm as any).term_label ?? 'Current term'} · ends{' '}
+                {format(subDays(parseISO(currentTerm.end_date), 1), 'd MMM yyyy', { locale: enAU })}
               </Text>
             </View>
           )}
 
+          {hasActiveTerm && (
+            <Text style={[type.caption, { color: colors.muted, marginTop: space.sm }]}>
+              Your term includes every class. Single classes can be bought once your term has ended.
+            </Text>
+          )}
+
           {/* Purchase button */}
-          {canPurchase && (
+          {canBuyTerm && (
             <View style={{ marginTop: space.md }}>
               <Button
-                label={isExpired ? 'Renew term' : 'Purchase term'}
+                label={hasActiveTerm ? 'Buy next term' : isExpired ? 'Renew term' : 'Purchase term'}
                 variant="primary"
                 icon={Plus}
                 onPress={handleStartPurchase}
@@ -599,7 +722,9 @@ export function PaymentsPage() {
             <Text style={[type.small, { color: colors.muted, textAlign: 'center', marginBottom: space.lg }]}>
               No payments on record yet.
             </Text>
-            <Button label="Purchase a term" variant="primary" icon={Plus} onPress={handleStartPurchase} fullWidth />
+            {canBuyTerm && (
+              <Button label="Purchase a term" variant="primary" icon={Plus} onPress={handleStartPurchase} fullWidth />
+            )}
           </View>
         )}
 
@@ -667,6 +792,28 @@ export function PaymentsPage() {
     </>
   );
 }
+
+// ─── New styles (term picker) ─────────────────────────────────────────────────
+const extra = StyleSheet.create({
+  termOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  termOptionSelected: {
+    borderColor: colors.pink,
+    backgroundColor: colors.pinkSoft,
+  },
+  noTerm: {
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.pinkSoft,
+  },
+});
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 

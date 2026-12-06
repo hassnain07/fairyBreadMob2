@@ -392,8 +392,8 @@ export function BookClassPage({ navigation }: Props) {
         <Text style={s.pageSub}>Choose a session for your child.</Text>
         <EnrolGateBanner
           childCount={children.length}
-          onAddChild={() => (navigation as any).getParent()?.navigate('ParentMore', { screen: 'MyChildren' })}
-          onEnrol={() => (navigation as any).getParent()?.navigate('ParentMore', { screen: 'Enrolment' })}
+          onAddChild={() => navigation.navigate('ParentMore', { screen: 'MyChildren' })}
+          onEnrol={() => navigation.navigate('ParentMore', { screen: 'Enrolment' })}
         />
       </ScrollView>
     );
@@ -428,7 +428,7 @@ export function BookClassPage({ navigation }: Props) {
         {!hasTerm && (
           <UnlockBanner
             type={gating?.state === 'TERM_EXPIRED' ? 'expired' : 'no_term'}
-            onAction={() => (navigation as any).getParent()?.navigate('ParentMore', { screen: 'Payments' })}
+            onAction={() => navigation.navigate('ParentMore', { screen: 'Payments' })}
           />
         )}
 

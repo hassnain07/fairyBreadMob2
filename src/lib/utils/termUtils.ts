@@ -1,52 +1,85 @@
-import type { Term, TermGatingState } from '../../types/term';
+import { addDays, differenceInWeeks, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
+import type { SchoolTerm, Term } from '../../types/term';
 
-const DEFAULT_EXPIRY_WARNING_WEEKS = 2;
+/** Display-only: last day of a 10-week term (start + 69 days inclusive). */
+export function termEndInclusive(startIso: string): Date {
+  return addDays(parseISO(startIso), 69);
+}
 
-/**
- * Derives the gating state for a family from their term history.
- * This is the canonical implementation — hooks and components must call this,
- * not re-implement the logic inline.
- *
- * Rules (spec Section 2.1):
- * - NO_TERM_EVER  : no Term records at all
- * - ACTIVE_TERM   : at least one term whose end_date is in the future (calendar clock, not credit clock)
- * - TERM_EXPIRED  : has term history but no term is currently within its 10-week window
- *
- * The stored `status` field is NOT trusted for gating — the calendar date is authoritative.
- * This prevents stale DB state from incorrectly unlocking or blocking booking.
- */
-export function computeGatingState(terms: Term[], now: Date = new Date()): TermGatingState {
-  if (terms.length === 0) return 'NO_TERM_EVER';
-  const hasActiveTerm = terms.some(t => new Date(t.end_date) > now);
-  return hasActiveTerm ? 'ACTIVE_TERM' : 'TERM_EXPIRED';
+/** The school term running today (start <= today < end), or undefined. */
+export function getCurrentSchoolTerm(schoolTerms: SchoolTerm[]): SchoolTerm | undefined {
+  const today = startOfDay(new Date());
+  return schoolTerms.find(
+    (t) => !isBefore(today, parseISO(t.start_date)) && isBefore(today, parseISO(t.end_date))
+  );
 }
 
 /**
- * Returns the currently active term (end_date in the future), or null.
- * Picks the one with the latest start_date if somehow multiple overlap.
+ * The term running today if one exists, otherwise the next upcoming term,
+ * otherwise the most recently created term.
  */
-export function getActiveTerm(terms: Term[], now: Date = new Date()): Term | null {
-  const active = terms
-    .filter(t => new Date(t.end_date) > now)
-    .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime());
-  return active[0] ?? null;
+export function getActiveTerm(schoolTerms: SchoolTerm[]): SchoolTerm | undefined {
+  const running = getCurrentSchoolTerm(schoolTerms);
+  if (running) return running;
+
+  const today = startOfDay(new Date());
+  const upcoming = schoolTerms
+    .filter((t) => isAfter(parseISO(t.start_date), today))
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
+  if (upcoming.length > 0) return upcoming[0];
+
+  return schoolTerms[0]; // already sorted desc by start_date from the query
 }
 
 /**
- * Returns whole calendar weeks remaining until the term's end_date.
- * Returns 0 if the term has already ended.
+ * Returns school terms that are purchasable:
+ * - is_active
+ * - end_date > today
+ * - not already owned by the family
+ * - no pending term payment for it
+ * Sorted by start_date ascending.
  */
-export function termWeeksRemaining(term: Term, now: Date = new Date()): number {
-  const msRemaining = new Date(term.end_date).getTime() - now.getTime();
-  if (msRemaining <= 0) return 0;
-  return Math.ceil(msRemaining / (7 * 24 * 60 * 60 * 1000));
+export function getPurchasableSchoolTerms(
+  schoolTerms: SchoolTerm[],
+  ownedTerms: Term[],
+  pendingTermPaymentSchoolTermIds: string[]
+): SchoolTerm[] {
+  const today = startOfDay(new Date());
+  const ownedIds = new Set(ownedTerms.map((t) => t.school_term_id));
+  const pendingIds = new Set(pendingTermPaymentSchoolTermIds);
+
+  return schoolTerms
+    .filter(
+      (st) =>
+        st.is_active &&
+        isAfter(parseISO(st.end_date), today) &&
+        !ownedIds.has(st.id) &&
+        !pendingIds.has(st.id)
+    )
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
+}
+
+/** Weeks remaining in a school term from today (0 if ended). */
+export function termWeeksRemaining(term: SchoolTerm | Term): number {
+  const end = parseISO((term as SchoolTerm).end_date ?? (term as Term).end_date);
+  const today = startOfDay(new Date());
+  return Math.max(0, differenceInWeeks(end, today));
+}
+
+/** True when fewer than 2 weeks remain in the term. */
+export function isTermExpiringSoon(term: SchoolTerm | Term): boolean {
+  return termWeeksRemaining(term) <= 2 && termWeeksRemaining(term) > 0;
 }
 
 /**
- * Returns true if the term is within the expiry warning window
- * (≤ TERM_EXPIRY_WARNING_WEEKS weeks remaining, but not yet expired).
+ * Returns true if any owned term covers the given ISO date string
+ * (start_date <= date < end_date).
  */
-export function isTermExpiringSoon(term: Term, now: Date = new Date(), warningWeeks = DEFAULT_EXPIRY_WARNING_WEEKS): boolean {
-  const weeks = termWeeksRemaining(term, now);
-  return weeks > 0 && weeks <= warningWeeks;
+export function termCoversDate(ownedTerms: Term[], isoDate: string): boolean {
+  const date = startOfDay(parseISO(isoDate));
+  return ownedTerms.some(
+    (t) =>
+      !isBefore(date, parseISO(t.start_date)) &&
+      isBefore(date, parseISO(t.end_date))
+  );
 }

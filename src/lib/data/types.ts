@@ -35,15 +35,14 @@ export interface DataClient {
   getTerms(familyId: string): Promise<Term[]>;
   getAllTerms(): Promise<Term[]>;
   getGating(familyId: string): Promise<GatingSnapshot>;
-  adminAdjustCredits(termId: string, delta: number, note: string): Promise<Term>;
   getSchoolTerms(): Promise<SchoolTerm[]>;
-  createSchoolTerm(label: string, startDate: string, endDate: string): Promise<SchoolTerm>;
+  createSchoolTerm(label: string, startDate: string): Promise<SchoolTerm>;
 
   // ── Catalog & sessions ────────────────────────────────
   getPrograms(): Promise<Program[]>;
   upsertProgram(p: { id?: string; name: string; description?: string; color?: string; is_active?: boolean }): Promise<Program>;
   getTeachers(): Promise<Teacher[]>;
-  getClassSlots(): Promise<ClassSlot[]>;
+  getClassSlots(opts?: { schoolTermId?: string }): Promise<ClassSlot[]>;
   createClassSlot(input: ClassSlotInput): Promise<ClassSlot>;
   updateClassSlot(id: string, patch: Partial<ClassSlotInput>): Promise<ClassSlot>;
   deactivateClassSlot(id: string, cancelFuture?: boolean): Promise<number>;
@@ -55,9 +54,7 @@ export interface DataClient {
   getAllBookings(): Promise<ClassBooking[]>;
   getBookingsForTeacher(): Promise<ClassBooking[]>;
   bookClassSession(childId: string, sessionId: string): Promise<ClassBooking>;
-  joinWaitlist(childId: string, sessionId: string): Promise<ClassBooking>;
-  cancelBooking(bookingId: string, opts?: { restoreCredit?: boolean }): Promise<BookingCancelResult>;
-  getWaitingList(): Promise<ClassBooking[]>;
+  cancelBooking(bookingId: string): Promise<BookingCancelResult>;
 
   // ── Payments ──────────────────────────────────────────
   getPriceQuote(type: Payment['type'], familyId: string): Promise<PriceQuote>;
@@ -66,12 +63,13 @@ export interface DataClient {
   submitPayment(intent: PaymentIntent): Promise<Payment>;
   getProofUrl(paymentId: string): Promise<string>;
   verifyPayment(paymentId: string, action: 'approve' | 'reject', note?: string): Promise<Payment>;
-  adminRecordPayment(input: { familyId: string; type: 'term' | 'individual_class'; childId?: string; sessionId?: string; note?: string }): Promise<Payment>;
+  adminRecordPayment(input: { familyId: string; type: 'term' | 'individual_class'; childId?: string; sessionId?: string; schoolTermId?: string; note?: string }): Promise<Payment>;
 
   // ── Assessments / reports / attendance ────────────────
   getAssessments(familyId: string): Promise<Assessment[]>;
   getTeacherAssessments(): Promise<Assessment[]>;
-  createTeacherAssessments(rows: Array<{ childId: string; classId?: string; date: string; time: string }>): Promise<Assessment[]>;
+  createSubjectAssessments(programId: string, date: string, time24: string): Promise<{ count: number; teacher: string; program: string; ids: string[] }>;
+  createTermAssessment(a: { childId: string; teacherId: string; date: string; time24: string; schoolTermId?: string }): Promise<Assessment>;
   updateAssessment(id: string, patch: Partial<Pick<Assessment, 'status' | 'scheduled_date' | 'scheduled_time' | 'notes'>>): Promise<Assessment>;
   getReportsForChild(childId: string): Promise<StudentReport[]>;
   getTeacherReports(): Promise<StudentReport[]>;
@@ -92,6 +90,7 @@ export interface DataClient {
   getSettings(): Promise<Record<string, unknown>>;
   updateSetting(key: string, value: unknown): Promise<void>;
   getDocuments(): Promise<Record<string, string>>;
+  uploadDocument(key: string, file: { uri: string; name: string; type: string; size?: number }): Promise<void>;
 
   // ── Notifications & devices ───────────────────────────
   getNotifications(limit?: number): Promise<Notification[]>;

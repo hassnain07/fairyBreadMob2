@@ -28,8 +28,8 @@ function makeHeader(navigation: any) {
   return (props: any) => (
     <AppHeader
       {...props}
-      onNotifications={() => navigation.navigate('ParentMore')}
-      onAccount={() => navigation.navigate('ParentMore')}
+      onNotifications={() => navigation.navigate('ParentMore', { screen: 'Notifications' })}
+      onAccount={() => navigation.navigate('ParentMore', { screen: 'Account' })}
     />
   );
 }
@@ -91,6 +91,12 @@ export function ParentTabs() {
           title: 'More',
           tabBarIcon: ({ color, size }) => <Menu size={size} color={color} />,
         }}
+        listeners={({ navigation, route }) => ({
+          tabPress: (e) => {
+            e.preventDefault();
+            navigation.navigate('ParentMore', { screen: 'MoreHub', initial: false });
+          },
+        })}
       />
     </Tab.Navigator>
   );

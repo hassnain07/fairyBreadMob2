@@ -62,14 +62,43 @@ function mapConversation(r: any, viewerRole: 'parent' | 'teacher' | 'admin'): Co
 // ── Methods ───────────────────────────────────────────────────────────────────
 
 export async function getConversations(sb: AppSupabase): Promise<Conversation[]> {
-  // Fetch viewer role so we can resolve the "other party" name correctly.
   const ctx = await rpc<Record<string, unknown>>(sb, 'get_my_context').catch(() => null);
   const rawRole = ctx?.role as string | undefined;
   const viewerRole: 'parent' | 'teacher' | 'admin' =
     rawRole === 'admin' ? 'admin' : rawRole === 'teacher' ? 'teacher' : 'parent';
 
   const rows = await rpc<any[]>(sb, 'get_conversations');
-  return (rows ?? []).map(r => mapConversation(r, viewerRole));
+  if (!rows?.length) return [];
+
+  // For admin: replace family_name (families.parent_name) with profiles.full_name
+  // so the conversation list shows the name the parent registered with.
+  if (viewerRole === 'admin') {
+    const familyIds = [...new Set(rows.filter(r => r.family_id).map(r => r.family_id as string))];
+    if (familyIds.length > 0) {
+      const { data: members } = await sb
+        .from('family_members')
+        .select('family_id, profile:profiles(full_name)')
+        .in('family_id', familyIds);
+
+      // Build map: family_id → first member's full_name
+      const nameByFamily: Record<string, string> = {};
+      for (const m of members ?? []) {
+        if (!nameByFamily[m.family_id]) {
+          nameByFamily[m.family_id] = (m.profile as any)?.full_name ?? '';
+        }
+      }
+
+      return rows.map(r => {
+        const profileName = r.family_id ? nameByFamily[r.family_id] : undefined;
+        return mapConversation(
+          profileName ? { ...r, family_name: profileName } : r,
+          viewerRole
+        );
+      });
+    }
+  }
+
+  return rows.map(r => mapConversation(r, viewerRole));
 }
 
 export async function startConversation(

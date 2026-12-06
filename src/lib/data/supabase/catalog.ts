@@ -16,10 +16,10 @@ function toClassSlot(r: any): ClassSlot {
     duration_minutes: r.duration_minutes ?? 60,
     capacity: r.capacity,
     is_active: r.is_active ?? true,
+    school_term_id: r.school_term_id ?? '',
     next_session_id: r.next_session_id ?? undefined,
     next_session_at: r.next_session_at ?? undefined,
     next_booked_count: r.next_booked_count ?? 0,
-    price_cents: r.price_cents ?? undefined,
   };
 }
 
@@ -56,17 +56,17 @@ export async function getTeachers(sb: AppSupabase): Promise<Teacher[]> {
   }));
 }
 
-export async function getClassSlots(sb: AppSupabase): Promise<ClassSlot[]> {
-  const { data, error } = await sb
-    .from('v_class_catalog')
-    .select('*')
-    .eq('is_active', true);
+export async function getClassSlots(sb: AppSupabase, opts?: { schoolTermId?: string }): Promise<ClassSlot[]> {
+  let q = sb.from('v_class_catalog').select('*').eq('is_active', true);
+  if (opts?.schoolTermId) q = q.eq('school_term_id', opts.schoolTermId);
+  const { data, error } = await q;
   if (error) throw toAppError(error);
   return (data ?? []).map(toClassSlot);
 }
 
 export async function createClassSlot(sb: AppSupabase, input: ClassSlotInput): Promise<ClassSlot> {
-  // 1. Create the class row
+  if (!input.school_term_id) throw toAppError({ message: 'invalid_input' });
+
   const { data: cls, error: clsErr } = await sb
     .from('classes')
     .insert({
@@ -76,24 +76,15 @@ export async function createClassSlot(sb: AppSupabase, input: ClassSlotInput): P
       start_time: input.start_time,
       duration_minutes: input.duration_minutes ?? 60,
       capacity: input.capacity,
-      ...(input.school_term_id ? { school_term_id: input.school_term_id } : {}),
+      school_term_id: input.school_term_id,
     })
     .select('id')
     .single();
   if (clsErr) throw toAppError(clsErr);
 
-  // 2. Set the price if provided
-  if (input.price_cents !== undefined) {
-    const { error: rateErr } = await sb
-      .from('class_rates')
-      .upsert({ class_id: cls.id, price_cents: input.price_cents });
-    if (rateErr) throw toAppError(rateErr);
-  }
-
-  // 3. Generate sessions for this class within its term window
+  // DB trigger on_class_created generates sessions; call explicitly as a safety net
   await sb.rpc('generate_sessions_for_class', { p_class_id: cls.id });
 
-  // 4. Return the full slot from the catalog view
   const { data, error } = await sb.from('v_class_catalog').select('*').eq('id', cls.id).single();
   if (error) throw toAppError(error);
   return toClassSlot(data);
@@ -107,15 +98,13 @@ export async function updateClassSlot(sb: AppSupabase, id: string, patch: Partia
   if (patch.start_time       !== undefined) update.start_time       = patch.start_time;
   if (patch.duration_minutes !== undefined) update.duration_minutes = patch.duration_minutes;
   if (patch.capacity         !== undefined) update.capacity         = patch.capacity;
+  if (patch.school_term_id   !== undefined) update.school_term_id   = patch.school_term_id;
 
   if (Object.keys(update).length > 0) {
     const { error } = await sb.from('classes').update(update).eq('id', id);
     if (error) throw toAppError(error);
   }
-  if (patch.price_cents !== undefined) {
-    const { error } = await sb.from('class_rates').upsert({ class_id: id, price_cents: patch.price_cents });
-    if (error) throw toAppError(error);
-  }
+
   const { data, error } = await sb.from('v_class_catalog').select('*').eq('id', id).single();
   if (error) throw toAppError(error);
   return toClassSlot(data);
@@ -150,7 +139,6 @@ export async function getUpcomingSessions(
   const fromDate = opts?.from ?? new Date().toISOString();
   const hasExplicitRange = !!(opts?.from || opts?.to);
 
-  // If filtering by teacher, resolve their class IDs first
   let classIds: string[] | null = null;
   if (opts?.teacherId) {
     const { data: classes, error: classErr } = await sb
@@ -175,12 +163,9 @@ export async function getUpcomingSessions(
     .gte('starts_at', fromDate)
     .order('starts_at', { ascending: true });
 
-  // Only show scheduled sessions unless an explicit range was requested
-  // (explicit range = admin reviewing past sessions too).
-  // Always exclude cancelled sessions — parents should never book a cancelled slot.
   if (!hasExplicitRange) q = q.eq('status', 'scheduled');
-  else                  q = q.neq('status', 'cancelled');
-  if (opts?.to)      q = q.lt('starts_at', opts.to);       // exclusive upper bound, matches web
+  else                   q = q.neq('status', 'cancelled');
+  if (opts?.to)      q = q.lt('starts_at', opts.to);
   if (opts?.classId) q = q.eq('class_id', opts.classId);
   if (classIds)      q = q.in('class_id', classIds);
 

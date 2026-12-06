@@ -32,8 +32,6 @@ export const toClassSession = (r: any): ClassSession => ({
   booked_count: r.booked_count ?? 0,
   status: r.status ?? 'scheduled',
   spaces_left: Math.max(0, (r.capacity ?? 0) - (r.booked_count ?? 0)),
-  // The nested select returns class.program.name and class.teacher.name.
-  // Fall back to flat fields for RPC results that already carry subject/teacher_name.
   subject: r.class?.program?.name ?? r.subject ?? '',
   teacher_id: r.class?.teacher_id ?? r.teacher_id ?? '',
   teacher_name: r.class?.teacher?.name ?? r.teacher_name ?? '',
@@ -50,7 +48,8 @@ export const toPayment = (r: any): Payment => ({
   gst_cents: r.gst_cents,
   total_cents: r.total_cents,
   status: r.status,
-  reference: r.reference,
+  school_term_id: r.school_term_id ?? undefined,
+  class_session_id: r.class_session_id ?? undefined,
   term_label: r.term_label,
   proof_filename: r.proof_filename,
   review_note: r.review_note,
@@ -65,9 +64,6 @@ export const toClassBooking = (r: any): ClassBooking => ({
   class_session_id: r.class_session_id,
   source: r.source,
   status: r.status,
-  credit_consumed: r.credit_consumed,
-  credit_restored: r.credit_restored,
-  hold_expires_at: r.hold_expires_at,
   session: r.session ? toClassSession(r.session) : undefined,
   child: r.child
     ? { id: r.child.id, name: r.child.name, initials: r.child.initials }

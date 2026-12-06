@@ -153,6 +153,11 @@ export function BookAssessmentPage({ navigation }: Props) {
     enabled:  !!familyId,
   });
 
+  const { data: closuresList = [] } = useQuery({
+    queryKey: ['closures'],
+    queryFn:  () => dataClient.getClosures(),
+  });
+
   const { data: quote } = useQuery({
     queryKey: qk.quote('assessment', familyId ?? ''),
     queryFn:  () => dataClient.getPriceQuote('assessment', familyId!),
@@ -165,7 +170,7 @@ export function BookAssessmentPage({ navigation }: Props) {
   const weekdays: number[] = cfg.weekdays   ?? [1, 2, 3, 4, 5];
   const leadDays: number   = cfg.lead_days  ?? 2;
   const horizonDays: number= cfg.horizon_days ?? 42;
-  const closures: string[] = (settings as any)?.closures ?? [];
+  const closures: string[] = (closuresList as any[]).map((c: any) => c.date);
   const bank               = (settings as any)?.public_info?.bank ?? {};
   const refCode            = (family as any)?.reference_code ?? familyId ?? '';
 
@@ -213,16 +218,13 @@ export function BookAssessmentPage({ navigation }: Props) {
         throw new Error('Missing required fields');
       }
       const dateStr = selectedDate.toISOString().slice(0, 10);
-      const blob    = { uri: proofFile.uri, name: proofFile.name, type: 'image/jpeg' } as unknown as Blob;
       return dataClient.submitPayment({
-        type:         'assessment',
-        familyId:     familyId!,
-        childId:      selectedChild.id,
-        date:         dateStr,
-        time:         selectedSlot,
-        proof:        blob,
-        reference:    `${refCode}-ASSESS`,
-        amount_cents: quote?.amount_cents ?? 0,
+        type:           'assessment',
+        familyId:       familyId!,
+        childId:        selectedChild.id,
+        assessmentDate: dateStr,
+        assessmentTime: selectedSlot,   // already 'HH:MM' 24h from slots config
+        proof:          { uri: proofFile.uri, name: proofFile.name, mimeType: proofFile.mimeType },
       });
     },
     onSuccess: () => {
@@ -508,7 +510,7 @@ export function BookAssessmentPage({ navigation }: Props) {
               </View>
               <BankRow label="Account name"   value={bank.account_name ?? '—'} />
               <BankRow label="BSB"            value={bank.bsb          ?? '—'} />
-              <BankRow label="Account number" value={bank.account      ?? '—'} />
+              <BankRow label="Account number" value={bank.account_number ?? '—'} />
               <BankRow label="Reference"      value={`${refCode}-ASSESS`} highlight />
             </View>
 

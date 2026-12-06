@@ -41,15 +41,14 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getTerms: (familyId) => terms.getTerms(sb, familyId),
     getAllTerms: () => terms.getAllTerms(sb),
     getGating: (familyId) => terms.getGating(sb, familyId),
-    adminAdjustCredits: (termId, delta, note) => terms.adminAdjustCredits(sb, termId, delta, note),
     getSchoolTerms: () => terms.getSchoolTerms(sb),
-    createSchoolTerm: (label, start, end) => terms.createSchoolTerm(sb, label, start, end),
+    createSchoolTerm: (label, start) => terms.createSchoolTerm(sb, label, start),
 
     // ── Catalog & sessions ────────────────────────────────
     getPrograms: () => catalog.getPrograms(sb),
     upsertProgram: (p) => catalog.upsertProgram(sb, p),
     getTeachers: () => catalog.getTeachers(sb),
-    getClassSlots: () => catalog.getClassSlots(sb),
+    getClassSlots: (opts) => catalog.getClassSlots(sb, opts),
     createClassSlot: (input) => catalog.createClassSlot(sb, input),
     updateClassSlot: (id, patch) => catalog.updateClassSlot(sb, id, patch),
     deactivateClassSlot: (id, cancelFuture) => catalog.deactivateClassSlot(sb, id, cancelFuture),
@@ -61,9 +60,7 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getAllBookings: () => bookings.getAllBookings(sb),
     getBookingsForTeacher: () => bookings.getBookingsForTeacher(sb),
     bookClassSession: (childId, sessionId) => bookings.bookClassSession(sb, childId, sessionId),
-    joinWaitlist: (childId, sessionId) => bookings.joinWaitlist(sb, childId, sessionId),
-    cancelBooking: (id, opts) => bookings.cancelBooking(sb, id, opts),
-    getWaitingList: () => bookings.getWaitingList(sb),
+    cancelBooking: (id) => bookings.cancelBooking(sb, id),
 
     // ── Payments ──────────────────────────────────────────
     getPriceQuote: (type, familyId) => payments.getPriceQuote(sb, type, familyId),
@@ -77,7 +74,8 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     // ── Assessments / reports / attendance ────────────────
     getAssessments: (familyId) => assessments.getAssessments(sb, familyId),
     getTeacherAssessments: () => assessments.getTeacherAssessments(sb),
-    createTeacherAssessments: (rows) => assessments.createTeacherAssessments(sb, rows),
+    createSubjectAssessments: (programId, date, time24) => assessments.createSubjectAssessments(sb, programId, date, time24),
+    createTermAssessment: (a) => assessments.createTermAssessment(sb, a),
     updateAssessment: (id, patch) => assessments.updateAssessment(sb, id, patch),
     getReportsForChild: (childId) => assessments.getReportsForChild(sb, childId),
     getTeacherReports: () => assessments.getTeacherReports(sb),
@@ -98,6 +96,7 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getSettings:    () => settings.getSettings(sb),
     updateSetting:  (key, value) => settings.updateSetting(sb, key, value),
     getDocuments:   () => settings.getDocuments(sb),
+    uploadDocument: (key, file) => settings.uploadDocument(sb, key, file),
 
     // ── Notifications & devices ───────────────────────────
     getNotifications: (limit) => notifications.getNotifications(sb, limit),

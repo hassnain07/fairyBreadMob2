@@ -394,6 +394,7 @@ function makeAccountHandler(navigation: any) {
 export function ParentMoreStack() {
   return (
     <Stack.Navigator
+      initialRouteName="MoreHub"
       screenOptions={({ navigation }) => ({
         // Default for ALL screens: detail header (back arrow + title)
         headerShown: true,

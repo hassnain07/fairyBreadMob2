@@ -47,7 +47,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
           Attendance: 'teacher/attendance',
           Students: 'teacher/students',
           Messages: 'teacher/messages',
-          TeacherMore: {
+          More: {
             screens: {
               TeacherMoreHub: 'teacher/more',
               MyClasses: 'teacher/classes',

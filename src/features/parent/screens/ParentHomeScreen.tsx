@@ -31,6 +31,7 @@ import { useBookings } from '../hooks/useBookings';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
 import { getActiveTerm } from '@/lib/utils/termUtils';
+import { useSchoolTerms } from '../hooks/useSchoolTerms';
 import type { ParentTabParamList } from '@/app/navigation/types';
 
 type Props = BottomTabScreenProps<ParentTabParamList, 'ParentHome'>;
@@ -60,10 +61,10 @@ export function ParentHomeScreen({ navigation }: Props) {
 
   const { data: children = [], isLoading: childrenLoading } = useChildren(familyId);
   const { data: gating,        isLoading: gatingLoading   } = useFamilyGating(familyId);
-  const { data: terms = [] } = useTerms(familyId);
   const { data: bookings = []                              } = useBookings(familyId);
+  const { data: schoolTerms = [] } = useSchoolTerms();
 
-  const activeTerm = useMemo(() => getActiveTerm(terms), [terms]);
+  const activeTerm = useMemo(() => getActiveTerm(schoolTerms), [schoolTerms]);
 
   const selectedChild = useMemo(() => children[selectedChildIdx], [children, selectedChildIdx]);
 
@@ -96,7 +97,7 @@ export function ParentHomeScreen({ navigation }: Props) {
   }, [bookings, selectedChild]);
 
   const latestReport = useMemo(
-    () => (reports.length > 0 ? reports[reports.length - 1] : null),
+    () => (reports.length > 0 ? reports[0] : null),
     [reports]
   );
 
@@ -153,7 +154,6 @@ export function ParentHomeScreen({ navigation }: Props) {
 
   const firstName = selectedChild.givenName || selectedChild.name.split(' ')[0];
   const subjectColor = (s: string) => SUBJECT_COLORS[s] ?? defaultSubjectColor;
-  const progressPct  = Math.min(100, Math.round((termBookings / 10) * 100));
 
   return (
     <ScrollView
@@ -232,12 +232,12 @@ export function ParentHomeScreen({ navigation }: Props) {
             <View style={styles.progressText}>
               <Text style={styles.progressLabel}>Sessions this term</Text>
               <Text style={styles.progressSub}>
-                {termBookings} class{termBookings !== 1 ? 'es' : ''} booked
+                {termBookings} class{termBookings !== 1 ? 'es' : ''} booked this term
               </Text>
 
-              {/* Bar */}
+              {/* Bar — fills based on weeks done, not a credit cap */}
               <View style={styles.barTrack}>
-                <View style={[styles.barFill, { width: `${progressPct}%` }]} />
+                <View style={[styles.barFill, { width: '100%' }]} />
               </View>
 
               <TouchableOpacity onPress={() => nav('Bookings', 'tab')}>

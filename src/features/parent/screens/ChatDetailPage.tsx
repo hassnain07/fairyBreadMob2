@@ -100,7 +100,7 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
       id:            `tmp-${Date.now()}`,
       conversation_id: conversationId,
       sender_role:   user?.role as ChatMessage['sender_role'],
-      sender_name:   user?.firstName ?? '',
+      sender_name:   user?.fullName ?? user?.firstName ?? '',
       body,
       created_at:    new Date().toISOString(),
     };
@@ -125,7 +125,7 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
 
   // ── Render list item ────────────────────────────────────────────────────────
   const renderItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => {
-    const isOwn = item.sender_role === 'parent';
+    const isOwn = item.sender_role === user?.role;
     const showDivider =
       index === 0 ||
       dayKey(item.created_at) !== dayKey(messages[index - 1].created_at);

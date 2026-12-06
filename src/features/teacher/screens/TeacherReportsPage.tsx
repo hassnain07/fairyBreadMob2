@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
+import { getCurrentSchoolTerm } from '@/lib/utils/termUtils';
 import type { ClassBooking, SubjectRating } from '@/types/booking';
 import type { Child } from '@/types/family';
 
@@ -69,13 +70,14 @@ export function TeacherReportsPage() {
   const [saveError,  setSaveError]  = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Settings for current term label
-  const { data: settings = {} } = useQuery({
-    queryKey: qk.settings,
-    queryFn:  () => dataClient.getSettings(),
+  // Use the school term running today for the report term label.
+  // Avoids drift when admin creates next term early (§5 alignment doc).
+  const { data: schoolTerms = [] } = useQuery({
+    queryKey: qk.schoolTerms,
+    queryFn:  () => dataClient.getSchoolTerms(),
     staleTime: 10 * 60_000,
   });
-  const currentTerm = (settings as any)?.business?.current_term_label ?? 'Current Term';
+  const currentTerm = getCurrentSchoolTerm(schoolTerms)?.label ?? 'Current Term';
 
   // Bookings → unique students
   const { data: bookings = [], isLoading: bookingsLoading } = useQuery({

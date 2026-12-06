@@ -27,31 +27,30 @@ export async function inviteStaff(
 
 export async function getClosures(sb: AppSupabase): Promise<Closure[]> {
   const { data, error } = await sb
-    .from('app_settings')
-    .select('value')
-    .eq('key', 'closures')
-    .maybeSingle();
+    .from('closures')
+    .select('closure_date, reason')
+    .order('closure_date');
   if (error) throw toAppError(error);
-  return (data?.value as Closure[]) ?? [];
+  return (data ?? []).map((r: any) => ({
+    id: r.closure_date,
+    date: r.closure_date,
+    label: r.reason ?? '',
+  }));
 }
 
 export async function upsertClosure(
   sb: AppSupabase,
   c: { id?: string; date: string; label: string }
 ): Promise<Closure> {
-  const closure: Closure = { id: c.id ?? crypto.randomUUID(), date: c.date, label: c.label };
-  const { data: existing } = await sb.from('app_settings').select('value').eq('key', 'closures').maybeSingle();
-  const list: Closure[] = (existing?.value as Closure[]) ?? [];
-  const updated = c.id ? list.map(x => x.id === c.id ? closure : x) : [...list, closure];
-  const { error } = await sb.from('app_settings').update({ value: updated }).eq('key', 'closures');
+  const { error } = await sb
+    .from('closures')
+    .upsert({ closure_date: c.date, reason: c.label });
   if (error) throw toAppError(error);
-  return closure;
+  return { id: c.date, date: c.date, label: c.label };
 }
 
 export async function deleteClosure(sb: AppSupabase, id: string): Promise<void> {
-  const { data: existing } = await sb.from('app_settings').select('value').eq('key', 'closures').maybeSingle();
-  const list: Closure[] = (existing?.value as Closure[]) ?? [];
-  const { error } = await sb.from('app_settings').update({ value: list.filter(x => x.id !== id) }).eq('key', 'closures');
+  const { error } = await sb.from('closures').delete().eq('closure_date', id);
   if (error) throw toAppError(error);
 }
 

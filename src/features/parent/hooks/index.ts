@@ -5,6 +5,7 @@ export { useChildren } from './useChildren';
 export { useChildById } from './useChildById';
 export { useFamilyGating } from './useFamilyGating';
 export { useTerms } from './useTerms';
+export { useSchoolTerms } from './useSchoolTerms';
 export { useBookings } from './useBookings';
 export { usePayments } from './usePayments';
 export { useSessions } from './useSessions';

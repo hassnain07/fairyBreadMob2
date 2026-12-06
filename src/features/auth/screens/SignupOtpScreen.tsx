@@ -50,6 +50,7 @@ export function SignupOtpScreen({ route, navigation }: AuthStackProps<'SignupOtp
     try {
       await dataClient.setPassword(password);
       await signIn(email, password);
+      setInAuthFlow(false); // clears the auth-flow gate → RootNavigator redirects to dashboard
     } catch (e: any) {
       setError(e?.message || 'Failed to set password. Please try again.');
     } finally { setLoading(false); }

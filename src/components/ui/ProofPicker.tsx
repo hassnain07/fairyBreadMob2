@@ -9,9 +9,9 @@ export interface ProofFile {
   uri: string;
   name: string;
   type: 'image' | 'document';
-  /** Real MIME type from the picker — needed for storage uploads. */
   mimeType?: string;
   size?: number;
+  base64?: string;      // <-- add
 }
 
 interface ProofPickerProps {
@@ -48,6 +48,7 @@ export function ProofPicker({
         allowsEditing: false,
         aspect: [4, 3],
         quality: 0.8,
+        base64: true,          // <-- add
       });
 
       if (!result.canceled && result.assets.length > 0) {
@@ -63,6 +64,7 @@ export function ProofPicker({
           type: 'image',
           mimeType: asset.mimeType || 'image/jpeg',
           size: asset.fileSize,
+          base64: asset.base64 ?? undefined,     // <-- add
         });
       }
     } catch (err) {

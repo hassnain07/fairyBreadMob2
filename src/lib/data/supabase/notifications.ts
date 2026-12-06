@@ -28,7 +28,6 @@ export async function markNotificationRead(sb: AppSupabase, id: string): Promise
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
     .eq('id', id);
-
   if (error) throw toAppError(error);
 }
 
@@ -39,10 +38,7 @@ export async function markAllNotificationsRead(sb: AppSupabase): Promise<void> {
 export async function getNotificationPrefs(
   sb: AppSupabase
 ): Promise<Record<NotificationCategory, { push: boolean; inApp: boolean }>> {
-  const { data, error } = await sb
-    .from('notification_preferences')
-    .select('*');
-
+  const { data, error } = await sb.from('notification_preferences').select('*');
   if (error) throw toAppError(error);
 
   const result: Record<string, any> = {};
@@ -57,15 +53,25 @@ export async function setNotificationPref(
   category: NotificationCategory,
   v: { push?: boolean; inApp?: boolean }
 ): Promise<void> {
-  const { error } = await sb
-    .from('notification_preferences')
-    .upsert({
-      category,
-      push_enabled: v.push,
-      in_app_enabled: v.inApp,
-    })
-    .eq('category', category);
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw toAppError({ message: 'not_authenticated' });
 
+  const { data: cur } = await sb
+    .from('notification_preferences')
+    .select('push_enabled,in_app_enabled')
+    .eq('profile_id', user.id)
+    .eq('category', category)
+    .maybeSingle();
+
+  const { error } = await sb.from('notification_preferences').upsert(
+    {
+      profile_id: user.id,
+      category,
+      push_enabled:   v.push  ?? cur?.push_enabled   ?? true,
+      in_app_enabled: v.inApp ?? cur?.in_app_enabled ?? true,
+    },
+    { onConflict: 'profile_id,category' }
+  );
   if (error) throw toAppError(error);
 }
 
@@ -78,7 +84,8 @@ export async function registerDevice(
   await rpc<void>(sb, 'register_device', {
     p_token: token,
     p_platform: platform,
-    p_meta: meta,
+    p_app_version: meta?.appVersion ?? null,
+    p_locale: meta?.locale ?? null,
   });
 }
 

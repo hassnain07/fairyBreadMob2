@@ -9,29 +9,30 @@ import {
   TextStyle,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 import { Bell, Check, AlertCircle } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
+import { useAuth } from '@/app/_providers';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useNotifications, useMarkAllNotificationsRead } from '../hooks/useNotifications';
+import { routeFromActionUrl } from '@/lib/utils/routeFromActionUrl';
 import type { ParentMoreStackParamList } from '@/app/navigation/types';
 
 type Props = NativeStackScreenProps<ParentMoreStackParamList, 'Notifications'>;
 
 export function NotificationsPage({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
-  const { data: notifications = [], isLoading } = useNotifications();
+  const { role } = useAuth();
+  const rootNav = useNavigation<any>();
+  const { data: notifications = [], isLoading, refetch } = useNotifications();
   const markAllRead = useMarkAllNotificationsRead();
 
   const unreadCount = notifications.filter((n: any) => !n.read).length;
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    } finally {
-      setRefreshing(false);
-    }
+    try { await refetch(); } finally { setRefreshing(false); }
   };
 
   const handleMarkAllRead = async () => {
@@ -101,6 +102,7 @@ export function NotificationsPage({ navigation }: Props) {
               !notif.read && styles.notificationUnread,
             ]}
             activeOpacity={0.7}
+            onPress={() => routeFromActionUrl(rootNav, notif.action_url, role ?? 'parent')}
           >
             <View style={styles.cardLeft}>
               <View

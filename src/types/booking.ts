@@ -2,7 +2,7 @@ import type { ClassSession } from './teacher';
 import type { Child } from './family';
 
 export type BookingSource = 'term_credit' | 'individual_purchase';
-export type BookingStatus = 'confirmed' | 'waiting_list' | 'pending_payment' | 'cancelled';
+export type BookingStatus = 'confirmed' | 'pending_payment' | 'cancelled';
 
 export type ClassBooking = {
   id: string;
@@ -11,17 +11,11 @@ export type ClassBooking = {
   class_session_id: string;
   source: BookingSource;
   status: BookingStatus;
-  credit_consumed: boolean;
-  credit_restored?: boolean;
-  hold_expires_at?: string;
   session?: ClassSession;
   child?: Pick<Child, 'id' | 'name' | 'initials'>;
 };
 
-export type BookingCancelResult = {
-  credit_restored: boolean;
-  within_window: boolean;
-};
+export type BookingCancelResult = { cancelled: boolean };
 
 export type Assessment = {
   id: string;
@@ -59,10 +53,9 @@ export type AttendanceRecord = {
   status: 'present' | 'absent' | 'no_show' | 'late';
 };
 
-// Legacy — kept so unmigrated pages still compile
 export type IndividualClassPurchase = {
   id: string;
   family_id: string;
-  class_booking_id: string;
+  class_session_id: string;
   payment_id?: string;
 };

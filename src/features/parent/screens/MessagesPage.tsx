@@ -15,8 +15,8 @@ import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useConversations } from '../hooks';
-import { useBookings } from '../hooks';
 import { dataClient } from '@/lib/data/client';
+import { qk } from '@/lib/data/queryKeys';
 import { inboxTime } from '@/lib/utils/chatTime';
 import type { Conversation } from '@/types/message';
 import type { ParentMessagesStackProps } from '@/app/navigation/types';
@@ -116,39 +116,27 @@ function ConversationRow({ conv, index, onPress }: ConvRowProps) {
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export function MessagesPage({ navigation }: ParentMessagesStackProps<'ConversationList'>) {
-  const { familyId } = useAuth();
+  const { familyId, user } = useAuth();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
-
   const { data: conversations = [], isLoading } = useConversations();
 
-  // Mirror web: auto-create parent_staff + one per enrolled teacher
-  const { data: bookings = [], isSuccess: bookingsLoaded } = useBookings(familyId);
-
+  // Auto-create the parent↔staff conversation if none exists yet.
+  // Teacher chats are created automatically by the backend when a term is approved.
   useEffect(() => {
-    if (!familyId || !bookingsLoaded) return;
-
-    dataClient.startConversation('parent_staff', { familyId })
-      .then(() => qc.invalidateQueries({ queryKey: ['conversations'] }))
-      .catch(() => {});
-
-    const teacherIds = [...new Set(
-      bookings
-        .filter((b: any) => b.status === 'confirmed' && b.session?.teacher_id)
-        .map((b: any) => b.session!.teacher_id as string),
-    )];
-
-    teacherIds.forEach(teacherId => {
-      dataClient.startConversation('parent_teacher', { familyId, teacherId })
-        .then(() => qc.invalidateQueries({ queryKey: ['conversations'] }))
+    if (!familyId || isLoading) return;
+    if (!conversations.some((c: Conversation) => c.kind === 'parent_staff')) {
+      dataClient
+        .startConversation('parent_staff', { familyId })
+        .then(() => qc.invalidateQueries({ queryKey: qk.conversations(user?.id ?? '') }))
         .catch(() => {});
-    });
-  }, [familyId, bookingsLoaded, bookings, qc]);
+    }
+  }, [familyId, isLoading, conversations.length]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await qc.invalidateQueries({ queryKey: ['conversations'] });
+    await qc.invalidateQueries({ queryKey: qk.conversations(user?.id ?? '') });
     setRefreshing(false);
   };
 

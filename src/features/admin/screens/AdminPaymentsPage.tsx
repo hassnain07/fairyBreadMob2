@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -139,6 +141,9 @@ function ReviewSheet({
     staleTime: 30_000,
   });
 
+  const [zoom, setZoom] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
   if (!payment) return null;
 
   const rows: { label: string; value: string }[] = [
@@ -159,6 +164,7 @@ function ReviewSheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose}>
         <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
+          {/* Fixed header */}
           <View style={s.sheetHandle} />
           <View style={s.sheetHeader}>
             <Text style={s.sheetTitle}>Verify payment</Text>
@@ -167,58 +173,84 @@ function ReviewSheet({
             </TouchableOpacity>
           </View>
 
-          <Text style={s.sheetDesc}>Review the submitted proof and approve or reject this payment.</Text>
+          {/* Scrollable body */}
+          <ScrollView
+            style={s.sheetScroll}
+            contentContainerStyle={s.sheetScrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={s.sheetDesc}>Review the submitted proof and approve or reject this payment.</Text>
 
-          {/* Proof preview */}
-          <View style={s.proofBox}>
-            {proofLoading ? (
-              <View style={s.proofInner}><ActivityIndicator color={colors.muted} size="small" /></View>
-            ) : proofUrl ? (
-              <TouchableOpacity style={s.proofInner} onPress={() => { /* could open via Linking */ }} activeOpacity={0.7}>
-                <ExternalLink size={15} color={colors.teal} />
-                <Text style={s.proofLink} numberOfLines={1}>View proof — {payment.proof_filename ?? 'receipt'}</Text>
-              </TouchableOpacity>
-            ) : proofErr ? (
-              <View style={s.proofInner}>
-                <Text style={s.proofError}>Could not load proof — it may have been deleted from storage.</Text>
-              </View>
-            ) : (
-              <View style={s.proofInner}><Text style={s.proofMuted}>No receipt uploaded</Text></View>
-            )}
-          </View>
+            {/* Proof preview */}
+            <View style={s.proofBox}>
+              {proofLoading ? (
+                <View style={s.proofInner}><ActivityIndicator color={colors.muted} size="small" /></View>
+              ) : proofUrl ? (
+                /\.pdf$/i.test(payment.proof_filename ?? '') || imgFailed ? (
+                  <TouchableOpacity style={s.proofInner} onPress={() => Linking.openURL(proofUrl)} activeOpacity={0.7}>
+                    <ExternalLink size={15} color={colors.teal} />
+                    <Text style={s.proofLink} numberOfLines={1}>Open proof — {payment.proof_filename ?? 'receipt'}</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <>
+                    <TouchableOpacity activeOpacity={0.9} onPress={() => setZoom(true)}>
+                      <Image
+                        source={{ uri: proofUrl }}
+                        style={{ width: '100%', height: 240, borderRadius: 8, backgroundColor: '#f3f3f3' }}
+                        resizeMode="contain"
+                        onError={() => setImgFailed(true)}
+                      />
+                    </TouchableOpacity>
+                    <Modal visible={zoom} transparent animationType="fade" onRequestClose={() => setZoom(false)}>
+                      <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => setZoom(false)}>
+                        <Image source={{ uri: proofUrl }} style={{ flex: 1 }} resizeMode="contain" />
+                      </Pressable>
+                    </Modal>
+                  </>
+                )
+              ) : proofErr ? (
+                <View style={s.proofInner}>
+                  <Text style={s.proofError}>Could not load proof — it may have been deleted from storage.</Text>
+                </View>
+              ) : (
+                <View style={s.proofInner}><Text style={s.proofMuted}>No receipt uploaded</Text></View>
+              )}
+            </View>
 
-          {/* Detail rows */}
-          <View style={s.detailTable}>
-            {rows.map((r, i) => (
-              <View key={i} style={[s.detailRow, i < rows.length - 1 && s.detailRowBorder]}>
-                <Text style={s.detailLabel}>{r.label}</Text>
-                <Text style={s.detailValue} numberOfLines={2}>{r.value}</Text>
-              </View>
-            ))}
-          </View>
+            {/* Detail rows */}
+            <View style={s.detailTable}>
+              {rows.map((r, i) => (
+                <View key={i} style={[s.detailRow, i < rows.length - 1 && s.detailRowBorder]}>
+                  <Text style={s.detailLabel}>{r.label}</Text>
+                  <Text style={s.detailValue} numberOfLines={2}>{r.value}</Text>
+                </View>
+              ))}
+            </View>
 
-          {/* Rejection note */}
-          <Text style={s.fieldLabel}>
-            Rejection note <Text style={{ color: colors.orange }}>(required to reject)</Text>
-          </Text>
-          <TextInput
-            style={s.textarea}
-            value={rejectNote}
-            onChangeText={setRejectNote}
-            placeholder="e.g. Reference number doesn't match, please resubmit with the correct reference."
-            placeholderTextColor={colors.muted}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-          />
+            {/* Rejection note */}
+            <Text style={s.fieldLabel}>
+              Rejection note <Text style={{ color: colors.orange }}>(required to reject)</Text>
+            </Text>
+            <TextInput
+              style={s.textarea}
+              value={rejectNote}
+              onChangeText={setRejectNote}
+              placeholder="e.g. Reference number doesn't match, please resubmit with the correct reference."
+              placeholderTextColor={colors.muted}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
 
-          {error ? <View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View> : null}
+            {error ? <View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View> : null}
+          </ScrollView>
 
+          {/* Fixed footer */}
           <View style={s.sheetFooter}>
             <Button label="Reject" variant="danger" icon={X} onPress={onReject} loading={verifying} disabled={verifying} style={{ flex: 1 }} />
             <Button label={verifying ? 'Saving…' : 'Approve payment'} variant="primary" icon={Check} onPress={onApprove} loading={verifying} disabled={verifying} style={{ flex: 2 }} />
           </View>
-          <View style={{ height: space.xl }} />
         </Pressable>
       </Pressable>
     </Modal>
@@ -423,7 +455,9 @@ const s = StyleSheet.create({
 
   // sheet
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: space.lg, paddingTop: space.sm, maxHeight: '92%' },
+  sheet: { backgroundColor: colors.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: space.lg, paddingTop: space.sm, maxHeight: '92%', flex: 1 },
+  sheetScroll: { flex: 1 },
+  sheetScrollContent: { paddingBottom: space.lg },
   sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.line, alignSelf: 'center', marginBottom: space.lg },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.xs },
   sheetTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 20, color: colors.ink },
@@ -432,7 +466,7 @@ const s = StyleSheet.create({
   // proof
   proofBox: { backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.line, marginBottom: space.lg },
   proofInner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 40 },
-  proofLink: { flex: 1, fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.teal },
+  proofLink: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.teal },
   proofMuted: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.muted },
   proofError: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.orange, flex: 1 },
 
@@ -450,5 +484,5 @@ const s = StyleSheet.create({
   // error + footer
   errorBox: { backgroundColor: colors.error.bg, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.error.border, marginBottom: space.md },
   errorText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error.fg },
-  sheetFooter: { flexDirection: 'row', gap: space.md, paddingBottom: space.lg },
+  sheetFooter: { flexDirection: 'row', gap: space.md, paddingTop: space.md, paddingBottom: space.lg, borderTopWidth: 1, borderTopColor: colors.line },
 });

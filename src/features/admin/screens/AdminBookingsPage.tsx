@@ -22,7 +22,7 @@ import type { ClassBooking, BookingStatus } from '@/types/booking';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-const FILTERS = ['All', 'Confirmed', 'Waiting list', 'Cancelled'] as const;
+const FILTERS = ['All', 'Confirmed', 'Awaiting payment', 'Cancelled'] as const;
 type Filter = typeof FILTERS[number];
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -30,7 +30,6 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
 
 const STATUS_STYLE: Record<BookingStatus, { bg: string; fg: string; label: string }> = {
   confirmed:        { bg: colors.status.success.bg, fg: colors.status.success.fg, label: 'Confirmed' },
-  waiting_list:     { bg: colors.status.pending.bg,  fg: colors.status.pending.fg,  label: 'Waiting list' },
   pending_payment:  { bg: colors.status.pending.bg,  fg: colors.status.pending.fg,  label: 'Awaiting payment' },
   cancelled:        { bg: colors.status.danger.bg,   fg: colors.status.danger.fg,   label: 'Cancelled' },
 };
@@ -77,7 +76,7 @@ function BookingCard({ booking, onCancel }: { booking: ClassBooking; onCancel: (
       <View style={styles.cardRight}>
         <View style={[styles.sourceBadge, booking.source === 'term_credit' && styles.sourceBadgeTeal]}>
           <Text style={[styles.sourceText, booking.source === 'term_credit' && { color: colors.teal }]}>
-            {booking.source === 'term_credit' ? 'Term credit' : 'Individual'}
+            {booking.source === 'term_credit' ? 'Term' : 'Single class'}
           </Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: ss.bg }]}>
@@ -97,11 +96,9 @@ function BookingCard({ booking, onCancel }: { booking: ClassBooking; onCancel: (
 // ── Cancel sheet ──────────────────────────────────────────────────────────────
 
 function CancelSheet({
-  visible, restoring, onToggleRestore, onConfirm, onClose, cancelling, error,
+  visible, onConfirm, onClose, cancelling, error,
 }: {
   visible: boolean;
-  restoring: boolean;
-  onToggleRestore: () => void;
   onConfirm: () => void;
   onClose: () => void;
   cancelling: boolean;
@@ -119,18 +116,7 @@ function CancelSheet({
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.sheetDesc}>Choose whether to return the family's class credit.</Text>
-
-          {/* Restore credit toggle */}
-          <TouchableOpacity style={styles.toggleRow} onPress={onToggleRestore} activeOpacity={0.7}>
-            <View style={[styles.toggleTrack, restoring && styles.toggleTrackOn]}>
-              <View style={[styles.toggleThumb, restoring && styles.toggleThumbOn]} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.toggleLabel}>Return credit to family</Text>
-              <Text style={styles.toggleSub}>{restoring ? 'Credit will be restored' : 'Credit will not be restored'}</Text>
-            </View>
-          </TouchableOpacity>
+          <Text style={styles.sheetDesc}>The booking will be removed and the seat freed.</Text>
 
           {error ? (
             <View style={styles.errorBox}>
@@ -156,7 +142,6 @@ export function AdminBookingsPage() {
   const [search,          setSearch]        = useState('');
   const [refreshing,      setRefreshing]    = useState(false);
   const [cancellingId,    setCancellingId]  = useState<string | null>(null);
-  const [restoreCredit,   setRestoreCredit] = useState(true);
   const [cancelError,     setCancelError]   = useState('');
 
   const { data: bookings = [], isLoading } = useQuery({
@@ -166,7 +151,7 @@ export function AdminBookingsPage() {
   });
 
   const { mutate: cancelBooking, isPending: cancelling } = useMutation({
-    mutationFn: (id: string) => dataClient.cancelBooking(id, { restoreCredit }),
+    mutationFn: (id: string) => dataClient.cancelBooking(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.allBookings });
       qc.invalidateQueries({ queryKey: ['bookings'] });
@@ -179,17 +164,17 @@ export function AdminBookingsPage() {
   });
 
   const counts: Record<Filter, number> = useMemo(() => ({
-    All:           bookings.length,
-    Confirmed:     bookings.filter(b => b.status === 'confirmed').length,
-    'Waiting list': bookings.filter(b => b.status === 'waiting_list').length,
-    Cancelled:      bookings.filter(b => b.status === 'cancelled').length,
+    All:                bookings.length,
+    Confirmed:          bookings.filter(b => b.status === 'confirmed').length,
+    'Awaiting payment': bookings.filter(b => b.status === 'pending_payment').length,
+    Cancelled:          bookings.filter(b => b.status === 'cancelled').length,
   }), [bookings]);
 
   const filtered = useMemo(() => {
     let list = bookings;
-    if (filter === 'Confirmed')     list = list.filter(b => b.status === 'confirmed');
-    else if (filter === 'Waiting list') list = list.filter(b => b.status === 'waiting_list');
-    else if (filter === 'Cancelled')    list = list.filter(b => b.status === 'cancelled');
+    if (filter === 'Confirmed')          list = list.filter(b => b.status === 'confirmed');
+    else if (filter === 'Awaiting payment') list = list.filter(b => b.status === 'pending_payment');
+    else if (filter === 'Cancelled')     list = list.filter(b => b.status === 'cancelled');
 
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -210,7 +195,6 @@ export function AdminBookingsPage() {
 
   const openCancel = (id: string) => {
     setCancellingId(id);
-    setRestoreCredit(true);
     setCancelError('');
   };
 
@@ -290,8 +274,6 @@ export function AdminBookingsPage() {
       {/* ── Cancel sheet ──────────────────────────────── */}
       <CancelSheet
         visible={!!cancellingId}
-        restoring={restoreCredit}
-        onToggleRestore={() => setRestoreCredit(v => !v)}
         onConfirm={() => cancellingId && cancelBooking(cancellingId)}
         onClose={() => { setCancellingId(null); setCancelError(''); }}
         cancelling={cancelling}

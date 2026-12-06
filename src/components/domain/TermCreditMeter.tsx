@@ -2,34 +2,36 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { colors, type, space, radius } from '@/theme';
 import { Progress } from '../ui/Progress';
-import type { Term } from '@/types/term';
+import type { SchoolTerm } from '@/types/term';
 import { termWeeksRemaining, isTermExpiringSoon } from '@/lib/utils/termUtils';
+import { differenceInWeeks, parseISO, startOfDay } from 'date-fns';
 
 interface TermCreditMeterProps {
-  /** The active term — weeks remaining are derived from its end_date. */
-  term: Term;
+  term: SchoolTerm;
 }
 
 const TOTAL_WEEKS = 10;
 
 export function TermCreditMeter({ term }: TermCreditMeterProps) {
-  const weeksLeft = Math.min(termWeeksRemaining(term), TOTAL_WEEKS);
-  const weeksDone = Math.max(0, TOTAL_WEEKS - weeksLeft);
+  const today = startOfDay(new Date());
+  const weeksDone = Math.max(0, Math.min(TOTAL_WEEKS, differenceInWeeks(today, parseISO(term.start_date))));
+  const weeksLeft = Math.max(0, TOTAL_WEEKS - weeksDone);
   const pct = (weeksDone / TOTAL_WEEKS) * 100;
   const expiringSoon = isTermExpiringSoon(term);
+  const notStarted = weeksDone === 0 && weeksLeft === TOTAL_WEEKS;
 
   return (
     <View style={styles.container}>
       {/* Header row: weeks done / weeks remaining */}
       <View style={styles.header}>
         <Text style={styles.mainLabel} maxFontSizeMultiplier={1.15}>
-          {weeksDone} of {TOTAL_WEEKS} weeks done
-          {term.term_label ? (
-            <Text style={styles.termLabelBadge}> · {term.term_label}</Text>
+          {notStarted ? `Starts ${new Date(term.start_date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : `Week ${weeksDone} of ${TOTAL_WEEKS}`}
+          {term.label ? (
+            <Text style={styles.termLabelBadge}> · {term.label}</Text>
           ) : null}
         </Text>
         <Text style={styles.usedLabel}>
-          {weeksLeft} week{weeksLeft !== 1 ? 's' : ''} remaining
+          {notStarted ? `${TOTAL_WEEKS} weeks` : `${weeksLeft} week${weeksLeft !== 1 ? 's' : ''} remaining`}
         </Text>
       </View>
 

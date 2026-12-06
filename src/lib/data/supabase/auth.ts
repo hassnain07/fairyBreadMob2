@@ -74,7 +74,7 @@ export async function getMyContext(sb: AppSupabase): Promise<AuthUser | null> {
       id: ctx.id,
       email: ctx.email,
       fullName: ctx.full_name,
-      firstName: ctx.first_name,
+      firstName: ctx.full_name?.split(' ')[0] ?? '',
       role: ctx.role,
       familyId: ctx.family_id,
       teacherId: ctx.teacher_id,

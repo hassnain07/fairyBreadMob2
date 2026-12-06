@@ -26,10 +26,10 @@ export type ClassSlot = {
   duration_minutes: number;
   capacity: number;
   is_active: boolean;
+  school_term_id: string;
   next_session_id?: string;
   next_session_at?: string;
   next_booked_count: number;
-  price_cents?: number; // admin/teacher only
 };
 
 export type ClassSession = {
@@ -56,6 +56,5 @@ export type ClassSlotInput = {
   start_time?: string;
   duration_minutes?: number;
   capacity?: number;
-  price_cents?: number;
   school_term_id?: string;
 };

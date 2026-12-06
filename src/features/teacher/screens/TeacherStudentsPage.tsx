@@ -171,7 +171,7 @@ export function TeacherStudentsPage() {
         child:   b.child!,
         subject: b.session?.subject ?? '—',
         day:     b.session ? new Date(b.session.starts_at).toLocaleDateString('en-AU', { weekday: 'long' }) : '—',
-        source:  b.source === 'term_credit' ? 'Term credit' : 'Individual',
+        source:  b.source === 'term_credit' ? 'Term' : 'Single class',
       }));
   }, [confirmedBookings]);
 
@@ -242,8 +242,8 @@ export function TeacherStudentsPage() {
                   <Text style={styles.rowName}>{row.child.name}</Text>
                   <Text style={styles.rowSub}>{row.subject} · {row.day}</Text>
                 </View>
-                <View style={[styles.sourceBadge, row.source === 'Term credit' && styles.sourceBadgeTeal]}>
-                  <Text style={[styles.sourceBadgeText, row.source === 'Term credit' && { color: colors.teal }]}>
+                <View style={[styles.sourceBadge, row.source === 'Term' && styles.sourceBadgeTeal]}>
+                  <Text style={[styles.sourceBadgeText, row.source === 'Term' && { color: colors.teal }]}>
                     {row.source}
                   </Text>
                 </View>
