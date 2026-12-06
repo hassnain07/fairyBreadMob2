@@ -153,7 +153,7 @@ export async function getUpcomingSessions(
   let q = sb
     .from('class_sessions')
     .select(`
-      id, class_id, starts_at, ends_at, capacity, booked_count, status,
+      id, class_id, starts_at, ends_at, capacity, booked_count, status, attendance_taken_at,
       class:classes(
         teacher_id,
         program:programs(name, color),
@@ -186,5 +186,6 @@ export async function getUpcomingSessions(
     teacher_name:  r.class?.teacher?.name   ?? '',
     teacher_color: r.class?.teacher?.color  ?? '',
     program_color: r.class?.program?.color  ?? '',
+    attendance_taken_at: r.attendance_taken_at ?? null,
   } as ClassSession));
 }

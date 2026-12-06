@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,7 +26,8 @@ const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 function sessionLabel(s: ClassSession) {
   const d = new Date(s.starts_at);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true });
-  return `${s.subject} · ${DAYS[d.getDay()]} ${d.getDate()} ${d.toLocaleDateString('en-AU', { month: 'short' })} · ${time}`;
+  const done = s.attendance_taken_at ? ' · ✓ done' : '';
+  return `${s.subject} · ${DAYS[d.getDay()]} ${d.getDate()} ${d.toLocaleDateString('en-AU', { month: 'short' })} · ${time}${done}`;
 }
 
 type MarkStatus = 'present' | 'absent';
@@ -70,10 +72,11 @@ function SessionPicker({ sessions, selectedId, onSelect }: {
 
 // ── Student row ───────────────────────────────────────────────────────────────
 
-function StudentRow({ name, initials, status, onMark }: {
+function StudentRow({ name, initials, status, onMark, disabled }: {
   name: string; initials: string;
   status: MarkStatus | undefined;
   onMark: (s: MarkStatus) => void;
+  disabled?: boolean;
 }) {
   return (
     <View style={[styles.studentRow, status === 'present' && styles.studentPresent, status === 'absent' && styles.studentAbsent]}>
@@ -87,16 +90,18 @@ function StudentRow({ name, initials, status, onMark }: {
       </Text>
       <View style={styles.markBtns}>
         <TouchableOpacity
-          style={[styles.markBtn, status === 'present' && styles.markBtnPresent]}
+          style={[styles.markBtn, status === 'present' && styles.markBtnPresent, disabled && extra.dim]}
           onPress={() => onMark('present')}
+          disabled={disabled}
           activeOpacity={0.75}
         >
           <Check size={14} color={status === 'present' ? '#fff' : colors.status.success.fg} strokeWidth={3} />
           <Text style={[styles.markBtnText, status === 'present' && { color: '#fff' }]}>Present</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.markBtn, status === 'absent' && styles.markBtnAbsent]}
+          style={[styles.markBtn, status === 'absent' && styles.markBtnAbsent, disabled && extra.dim]}
           onPress={() => onMark('absent')}
+          disabled={disabled}
           activeOpacity={0.75}
         >
           <X size={14} color={status === 'absent' ? '#fff' : colors.status.danger.fg} strokeWidth={3} />
@@ -119,21 +124,34 @@ export function AttendancePage() {
   const [saveError,  setSaveError]  = useState('');
 
   const twoWeeksAgo = useMemo(() => new Date(Date.now() - 14 * 86_400_000).toISOString(), []);
-  const oneWeekAhead = useMemo(() => new Date(Date.now() + 7 * 86_400_000).toISOString(), []);
+  // Attendance can only be taken once a class has started, so never ask for future sessions.
+  const nowIso = useMemo(() => new Date().toISOString(), []);
 
-  const { data: sessions = [], isLoading: sessionsLoading } = useQuery({
-    queryKey: qk.sessions({ teacherId, from: twoWeeksAgo, to: oneWeekAhead }),
-    queryFn: () => dataClient.getUpcomingSessions({ teacherId: teacherId ?? undefined, from: twoWeeksAgo, to: oneWeekAhead }),
+  // teacherId restricts the list to THIS teacher's own classes (the database enforces it too).
+  const { data: rawSessions = [], isLoading: sessionsLoading } = useQuery({
+    queryKey: qk.sessions({ teacherId, from: twoWeeksAgo, to: nowIso }),
+    queryFn: () => dataClient.getUpcomingSessions({ teacherId: teacherId ?? undefined, from: twoWeeksAgo, to: nowIso }),
     enabled: !!teacherId,
-    staleTime: 60_000,
+    staleTime: 15_000,
   });
 
-  // Auto-select first session
+  // newest first; no cancelled sessions
+  const sessions = useMemo(
+    () => rawSessions
+      .filter(s => s.status !== 'cancelled' && new Date(s.starts_at).getTime() <= Date.now())
+      .sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()),
+    [rawSessions]
+  );
+
+  // Auto-select the most recent session that still needs attendance (else the most recent one)
   useEffect(() => {
-    if (sessions.length > 0 && !selectedId) setSelectedId(sessions[0].id);
+    if (sessions.length > 0 && !selectedId) {
+      setSelectedId((sessions.find(s => !s.attendance_taken_at) ?? sessions[0]).id);
+    }
   }, [sessions, selectedId]);
 
   const activeSession = sessions.find(s => s.id === selectedId);
+  const locked = !!activeSession?.attendance_taken_at;      // already submitted -> read-only
 
   // Load existing attendance to pre-fill
   const { data: existingRecords = [] } = useQuery({
@@ -163,19 +181,39 @@ export function AttendancePage() {
     (b: ClassBooking) => b.class_session_id === selectedId && b.status === 'confirmed'
   );
 
+  const allMarked = sessionBookings.length > 0 && sessionBookings.every(b => !!b.child && !!statuses[b.child.id]);
+  const markedCount = sessionBookings.filter(b => b.child && statuses[b.child.id]).length;
+
   const { mutate: save, isPending } = useMutation({
     mutationFn: () => dataClient.saveAttendance(
       selectedId,
-      Object.entries(statuses).map(([childId, status]) => ({ childId, status }))
+      // the whole roll, one entry per confirmed student
+      sessionBookings.filter(b => !!b.child).map(b => ({ childId: b.child!.id, status: statuses[b.child!.id] }))
     ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.attendance(selectedId) });
+      qc.invalidateQueries({ queryKey: ['sessions'] });          // refreshes the 'done' flag -> locks the session
       setSaved(true); setSaveError('');
     },
-    onError: (e: any) => setSaveError(e?.message ?? 'Failed to save attendance.'),
+    onError: (e: any) => {
+      setSaveError(e?.message ?? 'Failed to save attendance.');
+      qc.invalidateQueries({ queryKey: ['sessions'] });          // e.g. 'already submitted' -> show it as locked
+    },
   });
 
-  function handleReset() { setStatuses({}); setSaved(false); setSaveError(''); }
+  function confirmSubmit() {
+    Alert.alert(
+      'Submit attendance?',
+      'Attendance can only be submitted once for this class, so please check every student first.',
+      [
+        { text: 'Check again', style: 'cancel' },
+        { text: 'Submit', style: 'default', onPress: () => save() },
+      ]
+    );
+  }
+
+  function clearMarks() { setStatuses({}); setSaveError(''); }
+  function nextSession() { setSaved(false); setSelectedId(''); setStatuses({}); setSaveError(''); }
   function handleSessionChange(id: string) { setSelectedId(id); setStatuses({}); setSaved(false); setSaveError(''); }
 
   // ── Saved state ───────────────────────────────────────────────────────────
@@ -191,7 +229,7 @@ export function AttendancePage() {
             {activeSession.subject} · {new Date(activeSession.starts_at).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}
           </Text>
         )}
-        <Button label="Mark another session" variant="soft" icon={RotateCcw} onPress={handleReset} />
+        <Button label="Next session" variant="soft" icon={RotateCcw} onPress={nextSession} />
       </View>
     );
   }
@@ -200,14 +238,14 @@ export function AttendancePage() {
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.pageTitle}>Take attendance</Text>
-        <Text style={styles.pageSub}>Mark who attended this session.</Text>
+        <Text style={styles.pageSub}>Mark every student, then submit. It can only be submitted once per class.</Text>
 
         {/* Session picker */}
         {sessionsLoading ? (
           <Skeleton height={52} borderRadius={radius.md} />
         ) : sessions.length === 0 ? (
           <View style={[styles.card, { alignItems: 'center', paddingVertical: space.xl }]}>
-            <Text style={styles.emptyText}>No sessions found in the past 2 weeks or upcoming week.</Text>
+            <Text style={styles.emptyText}>No classes of yours have started in the past 2 weeks.</Text>
           </View>
         ) : (
           <SessionPicker sessions={sessions} selectedId={selectedId} onSelect={handleSessionChange} />
@@ -222,6 +260,15 @@ export function AttendancePage() {
                 {new Date(activeSession.starts_at).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} · {sessionBookings.length} student{sessionBookings.length !== 1 ? 's' : ''}
               </Text>
             </View>
+
+            {locked && (
+              <View style={extra.lockedBox}>
+                <CheckCircle size={16} color={colors.status.success.fg} />
+                <Text style={extra.lockedText}>
+                  Attendance submitted{activeSession?.attendance_taken_at ? ` on ${new Date(activeSession.attendance_taken_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : ''}. It can't be changed.
+                </Text>
+              </View>
+            )}
 
             {saveError !== '' && (
               <View style={styles.errorBox}>
@@ -242,6 +289,7 @@ export function AttendancePage() {
                       name={child.name}
                       initials={child.initials ?? child.name.slice(0, 2)}
                       status={statuses[child.id]}
+                      disabled={locked}
                       onMark={status => setStatuses({ ...statuses, [child.id]: status })}
                     />
                   );
@@ -255,16 +303,16 @@ export function AttendancePage() {
       </ScrollView>
 
       {/* Footer */}
-      {activeSession && sessionBookings.length > 0 && (
+      {activeSession && sessionBookings.length > 0 && !locked && (
         <View style={styles.footer}>
-          <Button label="Reset" variant="ghost" icon={RotateCcw} onPress={handleReset} style={{ flex: 1 }} />
+          <Button label="Reset" variant="ghost" icon={RotateCcw} onPress={clearMarks} style={{ flex: 1 }} />
           <Button
-            label={isPending ? 'Saving…' : 'Save Attendance'}
+            label={isPending ? 'Submitting…' : allMarked ? 'Submit attendance' : `Marked ${markedCount} of ${sessionBookings.length}`}
             variant="primary"
             icon={Check}
             loading={isPending}
-            disabled={Object.keys(statuses).length === 0}
-            onPress={() => save()}
+            disabled={!allMarked || isPending}
+            onPress={confirmSubmit}
             style={{ flex: 2 }}
           />
         </View>
@@ -400,4 +448,18 @@ const styles = StyleSheet.create({
     borderTopColor:    colors.line,
     backgroundColor:   colors.card,
   },
+});
+
+const extra = StyleSheet.create({
+  dim: { opacity: 0.6 },
+  lockedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: space.md,
+    marginBottom: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.status.success.bg,
+  },
+  lockedText: { flex: 1, fontSize: 13, color: colors.status.success.fg, fontWeight: '600' },
 });

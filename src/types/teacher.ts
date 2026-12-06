@@ -46,6 +46,8 @@ export type ClassSession = {
   teacher_name: string;
   teacher_color: string;
   program_color: string;
+  /** set once attendance has been submitted; the roll is then locked */
+  attendance_taken_at?: string | null;
 };
 
 export type ClassSlotInput = {

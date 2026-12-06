@@ -176,9 +176,18 @@ export async function upsertShopProduct(sb: AppSupabase, p: ShopProductInput): P
   };
 }
 
-export async function uploadShopProductImage(sb: AppSupabase, productId: string, file: { uri: string; name: string; type: string }): Promise<string> {
+export async function uploadShopProductImage(
+  sb: AppSupabase,
+  productId: string,
+  file: { uri: string; name: string; type?: string; mimeType?: string; base64?: string }
+): Promise<string> {
   const path = `${productId}/${Date.now()}-${safeName(file.name)}`;
-  const { error } = await uploadLocalFile(sb, 'shop-products', path, { uri: file.uri, name: file.name, mimeType: file.type });
+  const { error } = await uploadLocalFile(sb, 'shop-products', path, {
+    uri: file.uri,
+    name: file.name,
+    mimeType: file.mimeType ?? file.type,
+    base64: file.base64,
+  });
   if (error && !alreadyExists(error.message)) throw toAppError(error as any);
   return path;
 }

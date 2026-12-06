@@ -47,6 +47,14 @@ const Stack = createNativeStackNavigator<AdminMoreStackParamList>();
 interface MenuItem { label: string; sub?: string; icon: LucideIcon; screen: string; accent: { bg: string; fg: string } }
 interface MenuSection { title: string; items: MenuItem[] }
 
+// Shown only to an admin who also has a teacher profile (invited as an admin tutor).
+const TEACHING_SECTION: MenuSection = {
+  title: 'Teaching',
+  items: [
+    { label: 'My Teaching', sub: 'Your classes, attendance & reports', icon: GraduationCap, screen: 'MyTeaching', accent: { bg: colors.tealSoft, fg: colors.avatar.teal.fg } },
+  ],
+};
+
 const SECTIONS: MenuSection[] = [
   {
     title: 'Management',
@@ -131,7 +139,8 @@ function MenuRow({ item, onPress, isFirst, isLast }: {
 // ── Hub screen ────────────────────────────────────────────────────────────────
 
 function AdminMoreHubScreen({ navigation }: any) {
-  const { signOut } = useAuth();
+  const { signOut, teacherId } = useAuth();
+  const sections = teacherId ? [TEACHING_SECTION, ...SECTIONS] : SECTIONS;
 
   return (
     <ScrollView
@@ -141,7 +150,7 @@ function AdminMoreHubScreen({ navigation }: any) {
     >
       <ProfileCard onSignOut={signOut} />
 
-      {SECTIONS.map(section => (
+      {sections.map(section => (
         <View key={section.title} style={hubStyles.section}>
           <Text style={hubStyles.sectionHeader}>{section.title}</Text>
           <View style={[hubStyles.groupCard, shadow.card]}>

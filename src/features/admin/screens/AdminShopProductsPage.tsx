@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -13,7 +13,9 @@ import {
   View,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Edit3, Package, Plus, X } from 'lucide-react-native';
+import { Check, Edit3, ImagePlus, Package, Plus, Trash2, X } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { v4 as uuid } from 'uuid';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
@@ -73,23 +75,70 @@ function ProductFormSheet({ product, onClose }: { product?: AdminShopProduct; on
   const [errors,    setErrors]   = useState<Partial<Record<keyof ProductFormState, string>>>({});
   const [saveError, setSaveError] = useState('');
 
+  // product picture
+  const [picked, setPicked] = useState<{ uri: string; name: string; mimeType: string; base64?: string } | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [imageError, setImageError] = useState('');
+  // id for a NEW product, so its picture can be uploaded before the row exists
+  const newIdRef = useRef<string>(uuid());
+  const previewUri = picked?.uri ?? (removeImage ? null : product?.image_url ?? null);
+
+  async function pickImage() {
+    setImageError('');
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+        base64: true,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      const a = result.assets[0];
+      const mime = (a.mimeType || 'image/jpeg').toLowerCase();
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
+        setImageError('Please choose a JPEG, PNG or WebP image.');
+        return;
+      }
+      if ((a.fileSize ?? 0) > 5 * 1024 * 1024) {
+        setImageError('That image is larger than 5 MB. Please choose a smaller one.');
+        return;
+      }
+      setPicked({ uri: a.uri, name: a.fileName || `product-${Date.now()}.jpg`, mimeType: mime, base64: a.base64 ?? undefined });
+      setRemoveImage(false);
+    } catch {
+      setImageError('Could not open your photos. Please try again.');
+    }
+  }
+
   function setF<K extends keyof ProductFormState>(k: K, v: ProductFormState[K]) {
     setForm(f => ({ ...f, [k]: v }));
     setErrors(e => ({ ...e, [k]: undefined }));
   }
 
   const { mutate: save, isPending: saving } = useMutation({
-    mutationFn: () => dataClient.upsertShopProduct({
-      id:                  product?.id,
-      title:               form.title.trim(),
-      category:            form.category,
-      description:         form.description.trim(),
-      details:             form.details.trim(),
-      price_cents:         Number(form.price_cents),
-      stock_quantity:      Number(form.stock_quantity),
-      low_stock_threshold: Number(form.low_stock_threshold),
-      is_active:           form.is_active,
-    } as ShopProductInput),
+    mutationFn: async () => {
+      const id = product?.id ?? newIdRef.current;
+
+      // 1) upload the new picture first (if one was chosen) -> storage path
+      let image_path: string | null | undefined;           // undefined = leave unchanged
+      if (picked) image_path = await dataClient.uploadShopProductImage(id, picked);
+      else if (removeImage) image_path = null;
+
+      // 2) save the product row
+      return dataClient.upsertShopProduct({
+        id,
+        title:               form.title.trim(),
+        category:            form.category,
+        description:         form.description.trim(),
+        details:             form.details.trim(),
+        price_cents:         Number(form.price_cents),
+        stock_quantity:      Number(form.stock_quantity),
+        low_stock_threshold: Number(form.low_stock_threshold),
+        is_active:           form.is_active,
+        ...(image_path !== undefined ? { image_path } : {}),
+      } as ShopProductInput);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.adminShopProducts });
       qc.invalidateQueries({ queryKey: qk.shopProducts });
@@ -119,6 +168,41 @@ function ProductFormSheet({ product, onClose }: { product?: AdminShopProduct; on
 
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={{ gap: space.md }}>
+            {/* Product picture */}
+            <View>
+              <Text style={sty.fieldLabel}>Product picture</Text>
+              <View style={xsty.imageRow}>
+                <View style={xsty.imageBox}>
+                  {previewUri ? (
+                    <Image source={{ uri: previewUri }} style={xsty.imagePreview} resizeMode="cover" />
+                  ) : (
+                    <Package size={28} color={colors.muted} />
+                  )}
+                </View>
+                <View style={{ flex: 1, gap: space.sm }}>
+                  <Button
+                    label={previewUri ? 'Change picture' : 'Choose picture'}
+                    variant="soft"
+                    icon={ImagePlus}
+                    onPress={pickImage}
+                    disabled={saving}
+                  />
+                  {previewUri ? (
+                    <TouchableOpacity
+                      style={xsty.removeRow}
+                      onPress={() => { setPicked(null); setRemoveImage(true); }}
+                      activeOpacity={0.7}
+                    >
+                      <Trash2 size={14} color={colors.muted} />
+                      <Text style={xsty.removeText}>Remove picture</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <Text style={xsty.imageHint}>JPEG, PNG or WebP · up to 5 MB</Text>
+                </View>
+              </View>
+              {imageError ? <Text style={sty.fieldError}>{imageError}</Text> : null}
+            </View>
+
             {/* Title */}
             <View>
               <Text style={sty.fieldLabel}>Title</Text>
@@ -412,4 +496,13 @@ const sty = StyleSheet.create({
   errorBox: { backgroundColor: colors.error.bg, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.error.border },
   errorText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error.fg },
   sheetFooter: { flexDirection: 'row', gap: space.md },
+});
+
+const xsty = StyleSheet.create({
+  imageRow:     { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: 6 },
+  imageBox:     { width: 96, height: 96, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  imagePreview: { width: '100%', height: '100%' },
+  removeRow:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  removeText:   { fontSize: 13, color: colors.muted },
+  imageHint:    { fontSize: 12, color: colors.muted },
 });
