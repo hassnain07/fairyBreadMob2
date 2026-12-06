@@ -1,5 +1,6 @@
 import type { AppSupabase } from '../../supabase';
 import { toAppError } from '../errors';
+import { uploadLocalFile } from './uploadFile';
 
 export async function getSettings(sb: AppSupabase): Promise<Record<string, unknown>> {
   const { data, error } = await sb.from('app_settings').select('key, value');
@@ -37,27 +38,19 @@ export async function getDocuments(sb: AppSupabase): Promise<Record<string, stri
 export async function uploadDocument(
   sb: AppSupabase,
   key: string,
-  file: { uri: string; name: string; type: string; size?: number }
+  file: { uri: string; name: string; type?: string; size?: number }
 ): Promise<void> {
   const { data: cur } = await sb.from('documents').select('version').eq('key', key).maybeSingle();
   const version = (cur?.version ?? 0) + 1;
   const path = `${key}/v${version}.pdf`;
 
-  const up = await sb.storage.from('documents').upload(
-    path,
-    { uri: file.uri, name: file.name, type: 'application/pdf' } as any,
-    { contentType: 'application/pdf', upsert: false }
-  );
-  if (up.error) throw toAppError(up.error);
+  const { error: upErr } = await uploadLocalFile(sb, 'documents', path, { uri: file.uri, name: file.name, mimeType: 'application/pdf' });
+  if (upErr) throw toAppError(upErr as any);
 
   const { data: { user } } = await sb.auth.getUser();
   const { error } = await sb.from('documents').upsert({
-    key,
-    storage_path: path,
-    version,
-    original_filename: file.name,
-    updated_by: user?.id,
-    updated_at: new Date().toISOString(),
+    key, storage_path: path, version, original_filename: file.name,
+    updated_by: user?.id, updated_at: new Date().toISOString(),
   });
   if (error) throw toAppError(error);
 }

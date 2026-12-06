@@ -158,7 +158,8 @@ function ReviewSheet({
     rows.push({ label: 'Tutor', value: payment.details.tutor });
   rows.push({ label: 'Reference', value: payment.reference });
   rows.push({ label: 'Amount',    value: `${formatMoney(payment.amount_cents)} + ${formatMoney(payment.gst_cents)} GST = ${formatMoney(payment.total_cents)} AUD` });
-  if (payment.type === 'term') rows.push({ label: 'Credits', value: '10 class credits unlocked on approval' });
+  if (payment.type === 'term') rows.push({ label: 'On approval', value: `Unlocks every class of ${payment.term_label ?? 'this term'} for all the family's children` });
+  if (payment.type === 'individual_class') rows.push({ label: 'On approval', value: "Unlocks this class for all the family's children" });
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -281,6 +282,11 @@ export function AdminPaymentsPage() {
       qc.invalidateQueries({ queryKey: qk.allPayments });
       qc.invalidateQueries({ queryKey: qk.allTerms });
       qc.invalidateQueries({ queryKey: qk.adminStats });
+      qc.invalidateQueries({ queryKey: qk.allBookings });
+      qc.invalidateQueries({ queryKey: ['sessions'] });
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      qc.invalidateQueries({ queryKey: ['gating'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       setReviewing(null);
       setRejectNote('');
       setActionError('');

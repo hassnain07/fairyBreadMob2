@@ -48,6 +48,7 @@ export const toPayment = (r: any): Payment => ({
   gst_cents: r.gst_cents,
   total_cents: r.total_cents,
   status: r.status,
+  reference: r.reference,
   school_term_id: r.school_term_id ?? undefined,
   class_session_id: r.class_session_id ?? undefined,
   term_label: r.term_label,

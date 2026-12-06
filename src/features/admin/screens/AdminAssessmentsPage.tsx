@@ -342,63 +342,29 @@ function ScheduleSheet({ onClose, onSuccess }: { onClose: () => void; onSuccess:
     staleTime: 5 * 60_000,
   });
 
-  const { data: teachers = [] } = useQuery({
-    queryKey: qk.teachers,
-    queryFn:  () => dataClient.getTeachers(),
-    staleTime: 5 * 60_000,
-  });
-
-  const { data: slots = [] } = useQuery({
-    queryKey: qk.classSlots,
-    queryFn:  () => dataClient.getClassSlots(),
-    staleTime: 2 * 60_000,
-  });
-
-  const { data: allChildren = [] } = useQuery({
-    queryKey: qk.allChildren,
-    queryFn:  () => dataClient.getAllChildren(),
-    staleTime: 5 * 60_000,
-  });
-
   const activePrograms = programs.filter(p => p.is_active);
 
   const selectedProgram = programs.find(p => p.id === form.programId);
 
+  const to24 = (t: string) => {
+    const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (!m) return t;
+    let h = parseInt(m[1], 10); const min = m[2]; const ap = m[3]?.toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${min}`;
+  };
+
   const { mutate: schedule, isPending: creating } = useMutation({
     mutationFn: async () => {
-      if (!form.programId || !form.date || !form.time) throw new Error('Please fill in all fields.');
-
-      // Find teacher for this program via slots
-      const matchingSlot = slots.find(s => s.program_id === form.programId && s.is_active);
-      if (!matchingSlot) throw new Error('No active class found for this program. Add a class slot first.');
-
-      const teacher = teachers.find(t => t.id === matchingSlot.teacher_id);
-
-      // Get enrolled children booked into this program's class
-      const enrolledChildIds = new Set(
-        (await dataClient.getAllBookings())
-          .filter(b => b.status === 'confirmed' && b.session?.subject === selectedProgram?.name)
-          .map(b => b.child_id)
-      );
-
-      if (enrolledChildIds.size === 0) throw new Error('No enrolled students found for this subject.');
-
-      const rows = Array.from(enrolledChildIds).map(childId => ({
-        childId,
-        classId: matchingSlot.id,
-        date:    form.date,
-        time:    form.time,
-      }));
-
-      const created = await dataClient.createTeacherAssessments(rows);
-      return { count: created.length, program: selectedProgram?.name ?? form.programId, teacher: teacher?.name ?? '—' };
+      if (!form.programId || !form.date || !form.time) throw new Error('Choose a subject, date and time.');
+      return dataClient.createSubjectAssessments(form.programId, form.date, to24(form.time));
     },
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: qk.teacherAssessments });
-      const msg = result.count === 0
-        ? 'No new assessments created — all enrolled students already have an assessment on that date.'
-        : `${result.count} assessment${result.count === 1 ? '' : 's'} scheduled for ${result.program} with ${result.teacher}.`;
-      onSuccess(msg);
+      onSuccess(result.count === 0
+        ? 'No new assessments created — every enrolled student of that subject already has one on that date.'
+        : `${result.count} assessment${result.count === 1 ? '' : 's'} scheduled for ${result.program} with ${result.teacher}.`);
     },
     onError: (e: any) => setAddError(e?.message ?? 'Failed to schedule assessments.'),
   });

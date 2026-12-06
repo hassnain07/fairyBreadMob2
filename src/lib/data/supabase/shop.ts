@@ -2,6 +2,7 @@ import type { AppSupabase } from '../../supabase';
 import type { ShopProduct, ShopOrder, ShopOrderItem, PlaceOrderInput, PlacedOrder, ShopStats, AdminShopProduct, ShopProductInput } from '../../../types/shop';
 import { toAppError } from '../errors';
 import { rpc } from './rpc';
+import { uploadLocalFile } from './uploadFile';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -177,13 +178,8 @@ export async function upsertShopProduct(sb: AppSupabase, p: ShopProductInput): P
 
 export async function uploadShopProductImage(sb: AppSupabase, productId: string, file: { uri: string; name: string; type: string }): Promise<string> {
   const path = `${productId}/${Date.now()}-${safeName(file.name)}`;
-  const { error } = await sb.storage
-    .from('shop-products')
-    .upload(path, { uri: file.uri, name: file.name, type: file.type } as any, {
-      contentType: file.type,
-      upsert: false,
-    });
-  if (error && !alreadyExists(error.message)) throw toAppError(error);
+  const { error } = await uploadLocalFile(sb, 'shop-products', path, { uri: file.uri, name: file.name, mimeType: file.type });
+  if (error && !alreadyExists(error.message)) throw toAppError(error as any);
   return path;
 }
 
@@ -197,20 +193,13 @@ export async function placeOrder(sb: AppSupabase, input: PlaceOrderInput): Promi
     const ctx = await rpc<{ family_id: string }>(sb, 'get_my_context');
     const receipt = input.receipt as any;
     const name = receipt.name ?? 'receipt.jpg';
-    // Resolve a real MIME type — never fall back to octet-stream, which
-    // Supabase Storage rejects. Prefer an explicit mimeType, then the
-    // file extension, then image/jpeg as a last resort.
     const mime =
       receipt.mimeType ||
       receipt.type ||
       (name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
     path = `${ctx.family_id}/${input.orderId}/${safeName(name)}`;
-    const up = await sb.storage.from('shop-receipts').upload(
-      path,
-      { uri: receipt.uri, name, type: mime } as any,
-      { contentType: mime, upsert: false }
-    );
-    if (up.error && !alreadyExists(up.error.message)) throw toAppError(up.error);
+    const { error: upErr } = await uploadLocalFile(sb, 'shop-receipts', path, { uri: receipt.uri, name, mimeType: mime, base64: receipt.base64 });
+    if (upErr && !alreadyExists(upErr.message)) throw toAppError(upErr as any);
   }
 
   const o = await rpc<any>(sb, 'place_portal_order', {

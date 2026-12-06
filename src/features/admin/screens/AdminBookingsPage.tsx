@@ -88,6 +88,9 @@ function BookingCard({ booking, onCancel }: { booking: ClassBooking; onCancel: (
             <ChevronRight size={12} color={colors.status.danger.fg} />
           </TouchableOpacity>
         )}
+        {booking.status === 'pending_payment' && (
+          <Text style={styles.pendingNote}>Approve or reject in Payments</Text>
+        )}
       </View>
     </View>
   );
@@ -352,6 +355,7 @@ const styles = StyleSheet.create({
   statusText: { fontFamily: 'DMSans-Bold', fontSize: 9 },
   cancelBtn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   cancelBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.status.danger.fg },
+  pendingNote: { fontFamily: 'DMSans-Regular', fontSize: 10, color: colors.muted, textAlign: 'right', maxWidth: 90 },
 
   // sheet
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },

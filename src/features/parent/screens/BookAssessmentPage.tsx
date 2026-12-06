@@ -224,7 +224,7 @@ export function BookAssessmentPage({ navigation }: Props) {
         childId:        selectedChild.id,
         assessmentDate: dateStr,
         assessmentTime: selectedSlot,   // already 'HH:MM' 24h from slots config
-        proof:          { uri: proofFile.uri, name: proofFile.name, mimeType: proofFile.mimeType },
+        proof:          proofFile,
       });
     },
     onSuccess: () => {

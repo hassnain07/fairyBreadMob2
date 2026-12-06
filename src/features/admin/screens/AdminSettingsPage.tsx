@@ -42,7 +42,7 @@ function DocumentRow({ docKey, label, hint }: { docKey: DocKey; label: string; h
 
       setUploading(true);
       try {
-        await dataClient.uploadDocument?.(docKey, {
+        await dataClient.uploadDocument(docKey, {
           uri: file.uri,
           name: file.name,
           type: file.mimeType || 'application/pdf',
@@ -102,14 +102,14 @@ export function AdminSettingsPage() {
     const business   = (settings as any)?.business   ?? {};
     const publicInfo = (settings as any)?.public_info ?? {};
     setBizForm({
-      business_name:    business.business_name    ?? '',
-      contact_name:     business.contact_name     ?? '',
-      contact_email:    publicInfo.contact_email  ?? '',
-      phone:            publicInfo.phone           ?? '',
+      business_name:    business.name            ?? '',
+      contact_name:     business.contact_name    ?? '',
+      contact_email:    publicInfo.contact_email ?? '',
+      phone:            publicInfo.phone          ?? '',
       bank_name:        publicInfo.bank?.name         ?? '',
       bank_bsb:         publicInfo.bank?.bsb          ?? '',
-      bank_account:     publicInfo.bank?.account      ?? '',
-      bank_account_name:publicInfo.bank?.account_name ?? '',
+      bank_account:     publicInfo.bank?.account_number ?? '',
+      bank_account_name:publicInfo.bank?.account_name  ?? '',
     });
   }, [settings]);
 
@@ -118,8 +118,8 @@ export function AdminSettingsPage() {
       // Update 'business' key — spread existing so we don't wipe unrelated fields
       await dataClient.updateSetting('business', {
         ...(settings as any)?.business,
-        business_name: f.business_name,
-        contact_name:  f.contact_name,
+        name:         f.business_name,
+        contact_name: f.contact_name,
       });
       // Update 'public_info' key
       await dataClient.updateSetting('public_info', {
@@ -127,10 +127,10 @@ export function AdminSettingsPage() {
         contact_email: f.contact_email,
         phone:         f.phone,
         bank: {
-          name:         f.bank_name,
-          bsb:          f.bank_bsb,
-          account:      f.bank_account,
-          account_name: f.bank_account_name,
+          name:           f.bank_name,
+          bsb:            f.bank_bsb,
+          account_number: f.bank_account,
+          account_name:   f.bank_account_name,
         },
       });
     },

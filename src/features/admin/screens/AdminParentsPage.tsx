@@ -63,7 +63,7 @@ function formatMoney(cents: number) { return `$${(cents / 100).toFixed(2)}`; }
 
 type FamilyRow = Family & {
   gatingState: TermGatingState;
-  creditsRemaining: number;
+  termInfo: string | null;
   lastPaymentStatus: string;
   childCount: number;
   colorIdx: number;
@@ -89,8 +89,8 @@ function FamilyCard({ item, onPress }: { item: FamilyRow; onPress: () => void })
         <View style={[styles.gatingBadge, { backgroundColor: gs.bg }]}>
           <Text style={[styles.gatingText, { color: gs.fg }]}>{GATING_LABEL[item.gatingState]}</Text>
         </View>
-        {item.gatingState === 'ACTIVE_TERM' && (
-          <Text style={styles.famCredits}>{item.creditsRemaining} cr</Text>
+        {item.gatingState === 'ACTIVE_TERM' && item.termInfo && (
+          <Text style={styles.famTermInfo}>{item.termInfo}</Text>
         )}
         {ps && (
           <View style={[styles.gatingBadge, { backgroundColor: ps.bg }]}>
@@ -218,14 +218,26 @@ export function AdminParentsPage() {
   });
 
   const rows: FamilyRow[] = useMemo(() =>
-    families.map((f, i) => ({
-      ...f,
-      gatingState:       ((f as any).gating_state  ?? 'NO_TERM_EVER') as TermGatingState,
-      creditsRemaining:  (f as any).credits_remaining ?? 0,
-      lastPaymentStatus: (f as any).last_payment_status ?? 'none',
-      childCount:        (f as any).child_count ?? f.children?.length ?? 0,
-      colorIdx:          i,
-    })),
+    families.map((f, i) => {
+      const gatingState = ((f as any).gating_state ?? 'NO_TERM_EVER') as TermGatingState;
+      const today = new Date().toISOString().slice(0, 10);
+      const activeTerm = (f as any).terms?.find?.((t: any) => t.start_date <= today && t.end_date > today);
+      let termInfo: string | null = null;
+      if (gatingState === 'ACTIVE_TERM' && activeTerm) {
+        const endDate = new Date(activeTerm.end_date + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+        termInfo = `${activeTerm.term_label ?? 'Active'} · ends ${endDate}`;
+      } else if (gatingState === 'TERM_EXPIRED') {
+        termInfo = 'Term expired';
+      }
+      return {
+        ...f,
+        gatingState,
+        termInfo,
+        lastPaymentStatus: (f as any).last_payment_status ?? 'none',
+        childCount:        (f as any).child_count ?? f.children?.length ?? 0,
+        colorIdx:          i,
+      };
+    }),
     [families]
   );
 
@@ -331,7 +343,7 @@ const styles = StyleSheet.create({
   famEmail: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.muted, marginTop: 2 },
   famMeta:  { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.mutedSoft, marginTop: 1 },
   famRight: { alignItems: 'flex-end', gap: space.xs },
-  famCredits: { fontFamily: 'DMSans-Bold', fontSize: 11, color: colors.teal },
+  famTermInfo: { fontFamily: 'DMSans-Regular', fontSize: 10, color: colors.teal },
   gatingBadge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   gatingText: { fontFamily: 'DMSans-Bold', fontSize: 9 },
 
