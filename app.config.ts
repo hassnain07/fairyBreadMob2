@@ -2,7 +2,8 @@ import type { ExpoConfig } from 'expo/config';
 
 const config: ExpoConfig = {
   name: 'Fairybread & Fractions',
-  slug: 'fairybread-mobile',
+  slug: 'fairybread',
+  owner: 'hassnainhafeezz',
   version: '1.0.0',
   scheme: 'fairybread',
   orientation: 'portrait',
@@ -43,10 +44,13 @@ const config: ExpoConfig = {
     ['expo-image-picker', { photosPermission: 'To attach proof of payment or product photos.', cameraPermission: 'To take a photo of your payment proof or product.' }],
     // Phase A: no expo-font plugin (it doesn't apply in Expo Go)
     '@react-native-firebase/app',
+    "@react-native-firebase/messaging",
     ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
   ],
   extra: {
-    eas: { projectId: 'b01286e7-45e1-485b-866d-aad13339e12c' },
+    eas: {
+        projectId: "f37008f1-540c-48e6-989e-c6ab68c9a43e",
+      },
   },
 };
 
