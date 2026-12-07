@@ -16,7 +16,6 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
 import type { Assessment } from '@/types/booking';
-import type { ClassSession } from '@/types/teacher';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -125,20 +124,27 @@ export function TeacherAssessmentsPage() {
     setRefreshing(false);
   };
 
-  // Group by session
-  const bySession = sessions
-    .map(session => {
-      const rows = myAssessments.filter(a => a.class_id === session.id);
-      if (!rows.length) return null;
-      const first  = rows[0];
-      const allComplete = rows.every(a => a.status === 'completed');
-      return { session, rows, date: first.scheduled_date, time: first.scheduled_time, allComplete };
-    })
-    .filter(Boolean) as { session: ClassSession; rows: Assessment[]; date?: string; time?: string; allComplete: boolean }[];
+  // Group by class_id + scheduled_date + scheduled_time
+  type Group = { classId: string | null; date?: string; time?: string; rows: Assessment[]; allComplete: boolean };
+  const groupMap = new Map<string, Group>();
+  for (const a of myAssessments) {
+    const key = `${a.class_id ?? 'none'}|${a.scheduled_date ?? ''}|${a.scheduled_time ?? ''}`;
+    if (!groupMap.has(key)) {
+      groupMap.set(key, { classId: a.class_id ?? null, date: a.scheduled_date, time: a.scheduled_time, rows: [], allComplete: false });
+    }
+    groupMap.get(key)!.rows.push(a);
+  }
+  const groups = Array.from(groupMap.values()).map(g => ({
+    ...g,
+    allComplete: g.rows.every(a => a.status === 'completed'),
+  }));
 
-  const unlinked = myAssessments.filter(a => !a.class_id);
-
-  const isEmpty = bySession.length === 0 && unlinked.length === 0;
+  // Resolve subject label from sessions (match by class_id)
+  function subjectForClassId(classId: string | null) {
+    if (!classId) return 'Assessment';
+    const s = sessions.find(s => s.class_id === classId);
+    return s?.subject ?? 'Assessment';
+  }
 
   return (
     <ScrollView
@@ -155,41 +161,25 @@ export function TeacherAssessmentsPage() {
           <Skeleton height={140} borderRadius={radius.card} />
           <Skeleton height={140} borderRadius={radius.card} />
         </View>
-      ) : isEmpty ? (
+      ) : groups.length === 0 ? (
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyText}>No assessments scheduled for you yet.</Text>
         </View>
       ) : (
         <>
-          {bySession.map(({ session, rows, date, time, allComplete }) => (
+          {groups.map((g, i) => (
             <GroupCard
-              key={session.id}
-              title={session.subject}
-              subtitle={new Date(session.starts_at).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}
-              date={date}
-              time={time}
-              count={rows.length}
-              allComplete={allComplete}
-              onMarkAll={() => markAll(rows)}
+              key={i}
+              title={subjectForClassId(g.classId)}
+              subtitle={g.rows.map(a => a.child?.given_name ?? '—').join(', ')}
+              date={g.date}
+              time={g.time}
+              count={g.rows.length}
+              allComplete={g.allComplete}
+              onMarkAll={() => markAll(g.rows)}
               isMarking={isMarking}
             />
           ))}
-
-          {unlinked.map(a => {
-            const isDone = a.status === 'completed';
-            return (
-              <GroupCard
-                key={a.id}
-                title={`Assessment · ${a.child_id.slice(0, 6)}`}
-                date={a.scheduled_date}
-                time={a.scheduled_time}
-                count={1}
-                allComplete={isDone}
-                onMarkAll={() => markComplete(a.id)}
-                isMarking={isMarking && markingId === a.id}
-              />
-            );
-          })}
         </>
       )}
 

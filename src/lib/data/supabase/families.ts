@@ -25,16 +25,38 @@ export async function getFamily(sb: AppSupabase, familyId: string): Promise<Fami
 }
 
 export async function getAllFamilies(sb: AppSupabase): Promise<Family[]> {
-  const { data, error } = await sb.from('families').select('*');
+  const { data, error } = await sb
+    .from('families')
+    .select('id, reference_code, parent_name, email, phone, family_members!inner(profiles!inner(role))')
+    .eq('family_members.profiles.role', 'parent')
+    .order('parent_name');
   if (error) throw toAppError(error);
 
-  return (data ?? []).map(row => ({
-    id: row.id,
-    reference_code: row.reference_code,
-    parent_name: row.parent_name,
-    email: row.email,
-    phone: row.phone,
-  }));
+  const familyIds = (data ?? []).map(r => r.id);
+  if (familyIds.length === 0) return [];
+
+  const { data: summaries, error: sumErr } = await sb
+    .from('v_family_summary')
+    .select('family_id, gating_state, child_count, last_payment_status, term_end_date')
+    .in('family_id', familyIds);
+  if (sumErr) throw toAppError(sumErr);
+
+  const summaryMap = new Map((summaries ?? []).map(s => [s.family_id, s]));
+
+  return (data ?? []).map(row => {
+    const s = summaryMap.get(row.id);
+    return {
+      id: row.id,
+      reference_code: row.reference_code,
+      parent_name: row.parent_name,
+      email: row.email,
+      phone: row.phone,
+      gating_state: s?.gating_state,
+      child_count: s?.child_count,
+      last_payment_status: s?.last_payment_status,
+      term_end_date: s?.term_end_date,
+    };
+  });
 }
 
 export async function createFamily(

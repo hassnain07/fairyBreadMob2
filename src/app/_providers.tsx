@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
+import { disablePushForThisDevice, enablePush, pushState, syncPushToken } from '@/lib/push/push';
 import type { AuthUser } from '@/types/auth';
 
 export interface AuthCtx {
@@ -56,9 +57,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         
         // Refetch critical data when app comes to foreground
         if (state === 'active') {
-          qc.invalidateQueries({ queryKey: qk.bookings(user.id) });
-          qc.invalidateQueries({ queryKey: qk.payments(user.id) });
-          qc.invalidateQueries({ queryKey: qk.conversations(user.id) });
+          // broad prefixes: these keys are scoped by family id, not by the profile id
+          for (const k of ['bookings', 'payments', 'terms', 'gating', 'sessions', 'conversations', 'notifications']) {
+            qc.invalidateQueries({ queryKey: [k] });
+          }
         }
       });
 
@@ -69,6 +71,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.warn('AppState listener setup error:', e);
     }
   }, [user?.id, qc]);
+
+  // ────────────────────────────────────────────────────────────────
+  // Push notifications: ask once after login, then keep this phone's token registered
+  // ────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const state = await pushState();
+        if (cancelled || state === 'unsupported') return;
+        if (state === 'default') await enablePush();   // shows the system permission prompt
+        else await syncPushToken();                    // already allowed (or denied -> does nothing)
+      } catch (e) {
+        console.warn('[push] setup failed', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const refresh = useCallback(async () => {
     try {
@@ -115,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signOut: async () => {
         setInAuthFlow(false);
+        await disablePushForThisDevice();      // stop notifications for this account on this phone
         await dataClient.signOut();
         setUser(null);
         queryClient.clear();

@@ -15,6 +15,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Plus, X }
 import { colors, type, space, radius, shadow } from '@/theme';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
+import { TimeField } from '@/components/ui/TimePicker';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
 import type { Assessment } from '@/types/booking';
@@ -332,7 +333,7 @@ const calStyles = StyleSheet.create({
 
 function ScheduleSheet({ onClose, onSuccess }: { onClose: () => void; onSuccess: (msg: string) => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ programId: '', date: '', time: '3:30 PM' });
+  const [form, setForm] = useState({ programId: '', date: '', time: '15:30' });
   const [addError, setAddError] = useState('');
   const [timeOpen, setTimeOpen] = useState(false);
 
@@ -415,21 +416,7 @@ function ScheduleSheet({ onClose, onSuccess }: { onClose: () => void; onSuccess:
 
           {/* Time */}
           <View style={{ marginTop: space.md }}>
-            <Text style={styles.fieldLabel}>Time</Text>
-            <TouchableOpacity style={styles.picker} onPress={() => setTimeOpen(v => !v)} activeOpacity={0.8}>
-              <Text style={styles.pickerText}>{form.time}</Text>
-              <ChevronDown size={15} color={colors.muted} />
-            </TouchableOpacity>
-            {timeOpen && (
-              <View style={styles.dropList}>
-                {TIMES.map(t => (
-                  <TouchableOpacity key={t} style={[styles.dropOption, form.time === t && styles.dropOptionActive]} onPress={() => { setForm(f => ({ ...f, time: t })); setTimeOpen(false); }} activeOpacity={0.7}>
-                    <Text style={[type.small, { color: form.time === t ? colors.pink : colors.ink }]}>{t}</Text>
-                    {form.time === t && <Check size={13} color={colors.pink} strokeWidth={3} />}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
+            <TimeField label="Time" value={form.time} onChange={v => setForm(f => ({ ...f, time: v }))} minuteInterval={5} />
           </View>
 
           {addError ? <View style={[styles.errorBox, { marginTop: space.md }]}><Text style={styles.errorText}>{addError}</Text></View> : null}

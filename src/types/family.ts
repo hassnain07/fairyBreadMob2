@@ -5,6 +5,11 @@ export type Family = {
   email?: string;
   phone?: string;
   children?: Child[];
+  // populated when fetched via v_family_summary (admin list)
+  gating_state?: string;
+  child_count?: number;
+  last_payment_status?: string;
+  term_end_date?: string;
 };
 
 export type Child = {

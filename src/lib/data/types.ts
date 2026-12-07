@@ -90,6 +90,7 @@ export interface DataClient {
   getSettings(): Promise<Record<string, unknown>>;
   updateSetting(key: string, value: unknown): Promise<void>;
   getDocuments(): Promise<Record<string, string>>;
+  getDocumentInfo(): Promise<Record<string, { key: string; version: number; filename: string | null; updated_at: string; url: string }>>;
   uploadDocument(key: string, file: { uri: string; name: string; type: string; size?: number }): Promise<void>;
 
   // ── Notifications & devices ───────────────────────────
@@ -112,7 +113,7 @@ export interface DataClient {
   getShopReceiptUrl(orderId: string): Promise<string | null>;
   getAdminShopProducts(): Promise<AdminShopProduct[]>;
   upsertShopProduct(p: ShopProductInput): Promise<AdminShopProduct>;
-  uploadShopProductImage(productId: string, file: { uri: string; name: string; type?: string; mimeType?: string; base64?: string }): Promise<string>;
+  uploadShopProductImage(productId: string, file: { uri: string; name: string; type: string }): Promise<string>;
 
   // ── Admin ─────────────────────────────────────────────
   getAdminStats(): Promise<AdminStats>;

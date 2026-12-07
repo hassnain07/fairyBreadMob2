@@ -34,6 +34,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
 import { Button } from '@/components/ui/Button';
+import { TimeField, to12h } from '@/components/ui/TimePicker';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ProofPicker, type ProofFile } from '@/components/ui/ProofPicker';
 import { dataClient } from '@/lib/data/client';
@@ -57,6 +58,11 @@ function toTimeLabel(t: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
+/** 'YYYY-MM-DD' of the LOCAL calendar day (toISOString() would shift the day for users ahead of UTC). */
+function isoLocal(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function formatMoney(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -74,7 +80,7 @@ function buildAvailableDates(
   const end   = new Date(today); end.setDate(today.getDate() + horizonDays);
 
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    const iso   = d.toISOString().slice(0, 10);
+    const iso   = isoLocal(d);
     const jsDay = d.getDay();                          // 0=Sun
     const isoDay = jsDay === 0 ? 7 : jsDay;            // 1=Mon…7=Sun
     if (weekdays.includes(isoDay) && !closures.includes(iso)) {
@@ -166,7 +172,10 @@ export function BookAssessmentPage({ navigation }: Props) {
 
   /* ── derived from settings ── */
   const cfg         = (settings as any)?.assessment_booking ?? {};
-  const slots:    string[] = cfg.slots      ?? ['15:30', '16:30', '17:00'];
+  // Parents pick ANY time inside this window (set by the admin in Settings).
+  const legacySlots: string[] = Array.isArray(cfg.slots) ? [...cfg.slots].sort() : [];
+  const earliestTime: string = cfg.earliest_time ?? legacySlots[0] ?? '15:30';
+  const latestTime:   string = cfg.latest_time   ?? legacySlots[legacySlots.length - 1] ?? '17:00';
   const weekdays: number[] = cfg.weekdays   ?? [1, 2, 3, 4, 5];
   const leadDays: number   = cfg.lead_days  ?? 2;
   const horizonDays: number= cfg.horizon_days ?? 42;
@@ -179,7 +188,7 @@ export function BookAssessmentPage({ navigation }: Props) {
     [weekdays, leadDays, horizonDays, closures],
   );
   const availableSet = useMemo(
-    () => new Set(availableDates.map(d => d.toISOString().slice(0, 10))),
+    () => new Set(availableDates.map(d => isoLocal(d))),
     [availableDates],
   );
 
@@ -217,13 +226,13 @@ export function BookAssessmentPage({ navigation }: Props) {
       if (!proofFile || !selectedDate || !selectedSlot || !selectedChild) {
         throw new Error('Missing required fields');
       }
-      const dateStr = selectedDate.toISOString().slice(0, 10);
+      const dateStr = isoLocal(selectedDate);
       return dataClient.submitPayment({
         type:           'assessment',
         familyId:       familyId!,
         childId:        selectedChild.id,
         assessmentDate: dateStr,
-        assessmentTime: selectedSlot,   // already 'HH:MM' 24h from slots config
+        assessmentTime: selectedSlot,   // 'HH:MM' 24h, inside earliest_time..latest_time
         proof:          proofFile,
       });
     },
@@ -388,9 +397,9 @@ export function BookAssessmentPage({ navigation }: Props) {
                 <View style={s.calGrid}>
                   {calCells().map((d, i) => {
                     if (!d) return <View key={`empty-${i}`} style={s.calCell} />;
-                    const iso       = d.toISOString().slice(0, 10);
+                    const iso       = isoLocal(d);
                     const avail     = availableSet.has(iso);
-                    const isSel     = selectedDate?.toISOString().slice(0, 10) === iso;
+                    const isSel     = (selectedDate ? isoLocal(selectedDate) : '') === iso;
                     return (
                       <TouchableOpacity
                         key={iso}
@@ -432,25 +441,19 @@ export function BookAssessmentPage({ navigation }: Props) {
         {/* ── STEP 3: Time ── */}
         {step === 3 && (
           <StepCard eyebrow="Step 3 · Select time" title="What time suits you?">
-            {slots.map((slot: string) => (
-              <TouchableOpacity
-                key={slot}
-                style={[s.slotRow, selectedSlot === slot && s.slotRowActive]}
-                onPress={() => setSelectedSlot(slot)}
-                activeOpacity={0.8}
-              >
-                <Clock3 size={16} color={selectedSlot === slot ? '#fff' : colors.muted} />
-                <Text style={[s.slotLabel, selectedSlot === slot && s.slotLabelActive]}>
-                  {toTimeLabel(slot)}
-                </Text>
-                <View style={[s.slotBadge, selectedSlot === slot && s.slotBadgeActive]}>
-                  {selectedSlot === slot
-                    ? <Check size={12} color="#fff" />
-                    : <Text style={s.slotBadgeText}>Available</Text>
-                  }
-                </View>
-              </TouchableOpacity>
-            ))}
+            <TimeField
+              label="Appointment time"
+              value={selectedSlot}
+              onChange={setSelectedSlot}
+              min={earliestTime}
+              max={latestTime}
+              minuteInterval={5}
+              defaultValue={earliestTime}
+              placeholder="Tap to choose a time"
+            />
+            <Text style={s.mutedText}>
+              Assessments are available between {to12h(earliestTime)} and {to12h(latestTime)}.
+            </Text>
           </StepCard>
         )}
 

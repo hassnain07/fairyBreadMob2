@@ -35,6 +35,35 @@ export async function getDocuments(sb: AppSupabase): Promise<Record<string, stri
   return result;
 }
 
+export type DocumentInfo = {
+  key: string;
+  version: number;
+  filename: string | null;
+  updated_at: string;
+  url: string;
+};
+
+/** Which documents have been uploaded (and when) — used by the admin Settings page. */
+export async function getDocumentInfo(sb: AppSupabase): Promise<Record<string, DocumentInfo>> {
+  const { data, error } = await sb
+    .from('documents')
+    .select('key, storage_path, version, original_filename, updated_at');
+  if (error) throw toAppError(error);
+
+  const result: Record<string, DocumentInfo> = {};
+  for (const r of data ?? []) {
+    const { data: urlData } = sb.storage.from('documents').getPublicUrl(r.storage_path);
+    result[r.key] = {
+      key: r.key,
+      version: r.version,
+      filename: r.original_filename ?? null,
+      updated_at: r.updated_at,
+      url: `${urlData.publicUrl}?v=${r.version}`,
+    };
+  }
+  return result;
+}
+
 export async function uploadDocument(
   sb: AppSupabase,
   key: string,

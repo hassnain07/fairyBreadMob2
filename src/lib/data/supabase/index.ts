@@ -96,6 +96,7 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getSettings:    () => settings.getSettings(sb),
     updateSetting:  (key, value) => settings.updateSetting(sb, key, value),
     getDocuments:   () => settings.getDocuments(sb),
+    getDocumentInfo: () => settings.getDocumentInfo(sb),
     uploadDocument: (key, file) => settings.uploadDocument(sb, key, file),
 
     // ── Notifications & devices ───────────────────────────

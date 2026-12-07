@@ -11,7 +11,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, Download, Plus, X } from 'lucide-react-native';
+import { ArrowRight, Check, Plus, X } from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
@@ -296,14 +296,44 @@ export function ChildProfilePage({ route, navigation }: Props) {
   );
 
   const renderNotes = () => (
-    <View style={[s.card, shadow.card as object]}>
-      <Text style={s.cardEyebrow}>About this student</Text>
-      {child.notes ? (
-        <Text style={s.notesBody}>{child.notes}</Text>
+    <View style={s.tabContent}>
+      {loadingReports ? (
+        <Skeleton height={100} borderRadius={16} />
+      ) : reports.length === 0 ? (
+        <View style={[s.card, shadow.card as object]}>
+          <Text style={s.cardEyebrow}>Tutor notes</Text>
+          <Text style={s.mutedText}>
+            No notes have been recorded yet. Tutor notes will appear here after each session.
+          </Text>
+        </View>
       ) : (
-        <Text style={s.mutedText}>
-          No notes have been recorded yet. Tutor notes will appear here after each session.
-        </Text>
+        reports.map((r, i) => (
+          <View key={r.id} style={[s.card, shadow.card as object]}>
+            <Text style={s.cardEyebrow}>{r.term || `Report ${reports.length - i}`}</Text>
+            {r.note ? (
+              <View style={[s.noticeCard, { marginBottom: r.strengths || r.areas ? 12 : 0 }]}>
+                <Text style={s.noticeStar}>✦</Text>
+                <Text style={s.cardEyebrow}>Tutor note</Text>
+                <Text style={s.noticeQuote}>"{r.note}"</Text>
+              </View>
+            ) : null}
+            {r.strengths ? (
+              <View style={s.noteSection}>
+                <Text style={s.noteSectionLabel}>Strengths</Text>
+                <Text style={s.notesBody}>{r.strengths}</Text>
+              </View>
+            ) : null}
+            {r.areas ? (
+              <View style={s.noteSection}>
+                <Text style={s.noteSectionLabel}>Areas to improve</Text>
+                <Text style={s.notesBody}>{r.areas}</Text>
+              </View>
+            ) : null}
+            {!r.note && !r.strengths && !r.areas && (
+              <Text style={s.mutedText}>No written notes for this report.</Text>
+            )}
+          </View>
+        ))
       )}
     </View>
   );
@@ -329,10 +359,6 @@ export function ChildProfilePage({ route, navigation }: Props) {
           </View>
 
           <View style={s.bannerActions}>
-            <TouchableOpacity style={s.bannerBtn}>
-              <Download size={16} color={colors.ink} />
-              <Text style={s.bannerBtnText}>Download summary</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={[s.bannerBtn, { borderColor: colors.pink }]}
               onPress={() => navigation.navigate('Reports' as any)}
@@ -518,6 +544,8 @@ const s = StyleSheet.create({
   sessionSubject: { fontSize: 14, fontWeight: '700', color: colors.ink, flex: 1 },
   sessionDate:    { fontSize: 12, color: colors.muted },
   notesBody:      { fontSize: 14, color: colors.ink, lineHeight: 20, marginTop: 6 },
+  noteSection:    { marginTop: 12 },
+  noteSectionLabel: { fontSize: 10, fontWeight: '700', color: colors.mutedSoft, textTransform: 'uppercase', letterSpacing: 0.7, marginBottom: 4 },
 
   /* Modal */
   modalBackdrop: { flex: 1, justifyContent: 'flex-end' },

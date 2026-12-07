@@ -14,15 +14,16 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'au.fairybread.app',
     supportsTablet: true,
-    // googleServicesFile: './GoogleService-Info.plist',   // uncomment when Firebase is ready
+    googleServicesFile: './GoogleService-Info.plist',
     infoPlist: {
+      UIBackgroundModes: ['remote-notification'],
       NSCameraUsageDescription: 'To take a photo of your payment proof or product.',
       NSPhotoLibraryUsageDescription: 'To attach proof of payment or product photos.',
     },
   },
   android: {
     package: 'au.fairybread.app',
-    // googleServicesFile: './google-services.json',       // uncomment when Firebase is ready
+    googleServicesFile: './google-services.json',
     softwareKeyboardLayoutMode: 'resize',
     permissions: ['INTERNET', 'ACCESS_NETWORK_STATE', 'CAMERA', 'POST_NOTIFICATIONS'],
     adaptiveIcon: {
@@ -41,7 +42,8 @@ const config: ExpoConfig = {
     }],
     ['expo-image-picker', { photosPermission: 'To attach proof of payment or product photos.', cameraPermission: 'To take a photo of your payment proof or product.' }],
     // Phase A: no expo-font plugin (it doesn't apply in Expo Go)
-    // Phase A: no Firebase plugin yet
+    '@react-native-firebase/app',
+    ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
   ],
   extra: {
     eas: { projectId: 'b01286e7-45e1-485b-866d-aad13339e12c' },

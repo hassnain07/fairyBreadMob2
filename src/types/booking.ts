@@ -28,6 +28,7 @@ export type Assessment = {
   status: 'awaiting_payment' | 'scheduled' | 'completed' | 'cancelled';
   payment_id?: string;
   notes?: string;
+  child?: { name: string; given_name: string };
 };
 
 export type SubjectRating = { subject: string; rating: 1 | 2 | 3 | 4 | 5 };

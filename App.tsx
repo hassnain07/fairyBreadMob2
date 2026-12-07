@@ -1,21 +1,89 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { colors } from '@/theme';
 import { hydrateUiStorage } from '@/lib/ui-storage';
-import { AuthProvider, queryClient } from '@/app/_providers';
+import { AuthProvider, queryClient, useAuth } from '@/app/_providers';
+import { startPushListeners, type PushToast } from '@/lib/push/push';
+import { routeFromActionUrl } from '@/lib/utils/routeFromActionUrl';
 import { RootNavigator } from '@/app/navigation/RootNavigator';
 import { linking } from '@/app/navigation/linking';
 import { SplashScreen } from '@/components/layout/SplashScreen';
 
 // Keep the native splash screen up until we manually hide it
 ExpoSplashScreen.preventAutoHideAsync();
+
+// Lets push-notification taps navigate from outside a screen
+const navigationRef = createNavigationContainerRef<any>();
+
+/** Foreground banner + tap routing for push notifications. Renders nothing when there is no banner. */
+function PushBridge() {
+  const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [toast, setToast] = useState<PushToast | null>(null);
+  const role = user?.role ?? null;
+
+  function open(url?: string) {
+    if (!url || !role) return;
+    let tries = 0;
+    const go = () => {
+      if (navigationRef.isReady()) routeFromActionUrl(navigationRef, url, role);
+      else if (tries++ < 20) setTimeout(go, 250);   // cold start: wait for the navigator
+    };
+    go();
+  }
+
+  useEffect(() => {
+    if (!user?.id) return;
+    return startPushListeners(
+      n => {
+        setToast(n);
+        setTimeout(() => setToast(t => (t === n ? null : t)), 5000);
+        for (const k of ['notifications', 'bookings', 'payments', 'terms', 'gating', 'conversations']) {
+          queryClient.invalidateQueries({ queryKey: [k] });
+        }
+      },
+      open
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, role]);
+
+  if (!toast) return null;
+  return (
+    <Pressable
+      style={[pushStyles.toast, { top: insets.top + 8 }]}
+      onPress={() => { open(toast.url); setToast(null); }}
+    >
+      <Text style={pushStyles.title} numberOfLines={1}>{toast.title}</Text>
+      <Text style={pushStyles.body} numberOfLines={2}>{toast.body}</Text>
+    </Pressable>
+  );
+}
+
+const pushStyles = StyleSheet.create({
+  toast: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#2B2B2B',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  title: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  body:  { color: '#ddd', fontSize: 13, marginTop: 2 },
+});
 
 function RootContent() {
   const [fontsLoaded, fontError] = useFonts({
@@ -57,11 +125,14 @@ function RootContent() {
       {/* App content — rendered underneath the splash */}
       {appReady && (
         <NavigationContainer
+          ref={navigationRef}
           linking={linking}
         >
           <RootNavigator />
         </NavigationContainer>
       )}
+
+      <PushBridge />
 
       {/* In-app splash — sits on top, fades out once appReady */}
       {splashMounted && (

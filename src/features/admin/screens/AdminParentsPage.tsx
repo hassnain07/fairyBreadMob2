@@ -219,22 +219,18 @@ export function AdminParentsPage() {
 
   const rows: FamilyRow[] = useMemo(() =>
     families.map((f, i) => {
-      const gatingState = ((f as any).gating_state ?? 'NO_TERM_EVER') as TermGatingState;
-      const today = new Date().toISOString().slice(0, 10);
-      const activeTerm = (f as any).terms?.find?.((t: any) => t.start_date <= today && t.end_date > today);
+      const gatingState = (f.gating_state ?? 'NO_TERM_EVER') as TermGatingState;
       let termInfo: string | null = null;
-      if (gatingState === 'ACTIVE_TERM' && activeTerm) {
-        const endDate = new Date(activeTerm.end_date + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
-        termInfo = `${activeTerm.term_label ?? 'Active'} · ends ${endDate}`;
-      } else if (gatingState === 'TERM_EXPIRED') {
-        termInfo = 'Term expired';
+      if (gatingState === 'ACTIVE_TERM' && f.term_end_date) {
+        const endDate = new Date(f.term_end_date + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+        termInfo = `Active · ends ${endDate}`;
       }
       return {
         ...f,
         gatingState,
         termInfo,
-        lastPaymentStatus: (f as any).last_payment_status ?? 'none',
-        childCount:        (f as any).child_count ?? f.children?.length ?? 0,
+        lastPaymentStatus: f.last_payment_status ?? 'none',
+        childCount:        f.child_count ?? 0,
         colorIdx:          i,
       };
     }),

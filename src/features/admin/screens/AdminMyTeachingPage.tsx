@@ -86,17 +86,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   tabBarContent: {
     paddingHorizontal: space.lg,
     gap: space.xs,
     paddingVertical: space.sm,
+    alignItems: 'center',
   },
   tab: {
-    paddingVertical: space.xs,
+    paddingVertical: 5,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     flexShrink: 0,
+    alignSelf: 'center',
   },
   tabActive: { backgroundColor: colors.pinkSoft },
   tabText: {

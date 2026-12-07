@@ -10,8 +10,8 @@
                                                       "buildType":  "apk"
                                                   },
                                       "env":  {
-                                                  "EXPO_PUBLIC_SUPABASE_URL":  "https://yrgnamuqghqkbfjodnus.supabase.co",
-                                                  "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_wvmbbh8a0LQ9UPw2vgI6sQ_F10OnVo3",
+                                                  "EXPO_PUBLIC_SUPABASE_URL":  "https://fcbvpejsqrucnkiamrra.supabase.co",
+                                                  "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_b6MsFPnTijQiZRRllWdU4Q_ZkF4PT_p",
                                                   "EXPO_PUBLIC_APP_ENV":  "dev"
                                               }
                                   },
@@ -21,16 +21,16 @@
                                                   "buildType":  "apk"
                                               },
                                   "env":  {
-                                              "EXPO_PUBLIC_SUPABASE_URL":  "https://yrgnamuqghqkbfjodnus.supabase.co",
-                                              "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_wvmbbh8a0LQ9UPw2vgI6sQ_F10OnVo3",
+                                              "EXPO_PUBLIC_SUPABASE_URL":  "https://fcbvpejsqrucnkiamrra.supabase.co",
+                                              "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_b6MsFPnTijQiZRRllWdU4Q_ZkF4PT_p",
                                               "EXPO_PUBLIC_APP_ENV":  "dev"
                                           }
                               },
                   "production":  {
                                      "autoIncrement":  true,
                                      "env":  {
-                                                 "EXPO_PUBLIC_SUPABASE_URL":  "https://yrgnamuqghqkbfjodnus.supabase.co",
-                                                 "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_wvmbbh8a0LQ9UPw2vgI6sQ_F10OnVo3",
+                                                 "EXPO_PUBLIC_SUPABASE_URL":  "https://fcbvpejsqrucnkiamrra.supabase.co",
+                                                 "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_b6MsFPnTijQiZRRllWdU4Q_ZkF4PT_p",
                                                  "EXPO_PUBLIC_APP_ENV":  "dev"
                                              }
                                  }

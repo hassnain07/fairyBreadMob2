@@ -8,6 +8,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, Trash2, X }
 import { colors, type, space, radius, shadow } from '@/theme';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
+import { TimeField, to12h } from '@/components/ui/TimePicker';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
 import type { ClassSlot, ClassSlotInput } from '@/types/teacher';
@@ -262,7 +263,7 @@ function SlotFormSheet({ editingSlot, programs, teachers, viewingTermId, onClose
             <DropDown label="Teacher" value={form.teacher_id}  options={teacherOptions} onChange={setF('teacher_id')} />
             <DropDown label="Day"     value={form.day_of_week} options={dayOptions}     onChange={setF('day_of_week')} />
             <View style={{ flexDirection: 'row', gap: space.md }}>
-              <View style={{ flex: 1 }}><Field label="Start time (24h)" value={form.start_time}       onChange={setF('start_time')}       placeholder="e.g. 15:30" /></View>
+              <View style={{ flex: 1 }}><TimeField label="Start time" value={form.start_time} onChange={setF('start_time')} minuteInterval={5} /></View>
               <View style={{ flex: 1 }}><Field label="Duration (min)"   value={form.duration_minutes} onChange={setF('duration_minutes')} keyboardType="numeric" /></View>
             </View>
             <Field label="Capacity" value={form.capacity} onChange={setF('capacity')} keyboardType="numeric" />
@@ -500,7 +501,7 @@ export function AdminTimetablePage() {
                         <View style={[sty.subjectChip, { backgroundColor: bg }]}>
                           <Text style={[sty.subjectChipText, { color: fg }]}>{slot.subject.toUpperCase()}</Text>
                         </View>
-                        <Text style={sty.slotTime}>{slot.start_time}</Text>
+                        <Text style={sty.slotTime}>{to12h(slot.start_time)}</Text>
                       </View>
                       <View style={sty.slotTeacherRow}>
                         <View style={[sty.teacherAvatar, { backgroundColor: ACCENT_MAP[teacher?.color ?? 'pink']?.bg ?? colors.pinkSoft }]}>
