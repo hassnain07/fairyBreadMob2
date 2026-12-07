@@ -41,9 +41,5 @@ yarn-error.*
 /ios
 /android
 
-# Firebase
-google-services.json
-GoogleService-Info.plist
-
 # temporary
 .worktrees/

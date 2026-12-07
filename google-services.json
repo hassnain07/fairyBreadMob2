@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "546263198095",
+    "project_id": "fairybread-6a7bf",
+    "storage_bucket": "fairybread-6a7bf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:546263198095:android:724c5b2cd0e226372243fa",
+        "android_client_info": {
+          "package_name": "au.fairybread.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDeMVKisMh7AEEd0DVCaOMdPwOjR0BCILw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
