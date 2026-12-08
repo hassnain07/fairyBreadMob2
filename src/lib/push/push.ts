@@ -5,22 +5,74 @@ import { dataClient } from '@/lib/data/client';
 /**
  * Push notifications via Firebase Cloud Messaging (@react-native-firebase/messaging).
  *
- * The native Firebase module is loaded lazily, so the app still starts (push simply reports
- * 'unsupported') in builds that do not contain it yet, e.g. Expo Go or an older dev build.
+ * Works with BOTH library styles:
+ *   - new modular API  (getMessaging(), getToken(m), onMessage(m, cb) …)  – current versions
+ *   - old namespaced API (messaging().getToken() …)                         – older versions
+ * The native module is loaded lazily so the app still starts when it is missing.
  */
 
 export type PushState = 'unsupported' | 'denied' | 'default' | 'granted';
 export type PushToast = { title: string; body: string; url?: string };
 
-let _messaging: any;
-function fb(): any | null {
-  if (_messaging !== undefined) return _messaging || null;
+// Firebase's permission status codes
+const AUTH = { NOT_DETERMINED: -1, DENIED: 0, AUTHORIZED: 1, PROVISIONAL: 2 };
+
+type Api = {
+  hasPermission(): Promise<number>;
+  requestPermission(): Promise<number>;
+  getToken(): Promise<string | null>;
+  deleteToken(): Promise<void>;
+  registerForRemote(): Promise<void>;
+  onMessage(cb: (msg: any) => void): () => void;
+  onOpened(cb: (msg: any) => void): () => void;
+  getInitial(): Promise<any>;
+  onTokenRefresh(cb: (t: string) => void): () => void;
+};
+
+let _api: Api | null | undefined;
+
+function api(): Api | null {
+  if (_api !== undefined) return _api;
   try {
-    _messaging = require('@react-native-firebase/messaging').default;
-  } catch {
-    _messaging = null;
+    const mod = require('@react-native-firebase/messaging');
+
+    if (typeof mod.getMessaging === 'function') {
+      // ── modular API ──
+      const m = mod.getMessaging();
+      _api = {
+        hasPermission: () => mod.hasPermission(m),
+        requestPermission: () => mod.requestPermission(m),
+        getToken: () => mod.getToken(m),
+        deleteToken: () => mod.deleteToken(m),
+        registerForRemote: () => (mod.registerDeviceForRemoteMessages ? mod.registerDeviceForRemoteMessages(m) : Promise.resolve()),
+        onMessage: cb => mod.onMessage(m, cb),
+        onOpened: cb => mod.onNotificationOpenedApp(m, cb),
+        getInitial: () => mod.getInitialNotification(m),
+        onTokenRefresh: cb => mod.onTokenRefresh(m, cb),
+      };
+    } else if (typeof mod.default === 'function') {
+      // ── namespaced API (older versions) ──
+      const m = mod.default();
+      _api = {
+        hasPermission: () => m.hasPermission(),
+        requestPermission: () => m.requestPermission(),
+        getToken: () => m.getToken(),
+        deleteToken: () => m.deleteToken(),
+        registerForRemote: () => m.registerDeviceForRemoteMessages(),
+        onMessage: cb => m.onMessage(cb),
+        onOpened: cb => m.onNotificationOpenedApp(cb),
+        getInitial: () => m.getInitialNotification(),
+        onTokenRefresh: cb => m.onTokenRefresh(cb),
+      };
+    } else {
+      console.warn('[push] messaging module has no usable API. Its exports:', Object.keys(mod).join(', '));
+      _api = null;
+    }
+  } catch (e) {
+    console.warn('[push] could not load Firebase messaging:', String((e as any)?.message ?? e));
+    _api = null;
   }
-  return _messaging || null;
+  return _api ?? null;
 }
 
 function platform(): 'ios' | 'android' | null {
@@ -31,15 +83,15 @@ function platform(): 'ios' | 'android' | null {
 export async function ensureChannel() {}
 
 export async function pushState(): Promise<PushState> {
-  const m = fb();
-  if (!m || !platform()) return 'unsupported';
+  const a = api();
+  if (!a || !platform()) return 'unsupported';
   try {
-    const s = await m().hasPermission();
-    const A = m.AuthorizationStatus;
-    if (s === A.AUTHORIZED || s === A.PROVISIONAL) return 'granted';
-    if (s === A.DENIED) return 'denied';
+    const s = await a.hasPermission();
+    if (s === AUTH.AUTHORIZED || s === AUTH.PROVISIONAL) return 'granted';
+    if (s === AUTH.DENIED) return 'denied';
     return 'default'; // not asked yet
-  } catch {
+  } catch (e) {
+    console.warn('[push] pushState error:', String((e as any)?.message ?? e));
     return 'unsupported';
   }
 }
@@ -48,30 +100,34 @@ let lastToken: string | null = null;
 
 /** Registers this device's FCM token with the backend (only when the user has allowed notifications). */
 export async function syncPushToken(): Promise<string | null> {
-  const m = fb();
+  const a = api();
   const p = platform();
-  if (!m || !p) return null;
+  if (!a || !p) return null;
   if ((await pushState()) !== 'granted') return null;
   try {
-    if (Platform.OS === 'ios') await m().registerDeviceForRemoteMessages();
-    const token: string | null = await m().getToken();
-    if (!token) return null;
+    if (Platform.OS === 'ios') await a.registerForRemote();
+    const token = await a.getToken();
+    if (!token) {
+      console.warn('[push] Firebase returned no token');
+      return null;
+    }
     await dataClient.registerDevice(token, p, {
       appVersion: Application.nativeApplicationVersion ?? undefined,
       locale: Intl.DateTimeFormat().resolvedOptions().locale,
     });
+    console.log('[push] device registered');
     lastToken = token;
     return token;
   } catch (e) {
-    console.warn('[push] could not register device', e);
+    console.warn('[push] could not register device:', String((e as any)?.message ?? e));
     return null;
   }
 }
 
 /** Asks for permission (if needed) and registers the device. */
 export async function enablePush(): Promise<'ok' | PushState> {
-  const m = fb();
-  if (!m || !platform()) return 'unsupported';
+  const a = api();
+  if (!a || !platform()) return 'unsupported';
 
   const state = await pushState();
   if (state === 'unsupported') return 'unsupported';
@@ -79,10 +135,10 @@ export async function enablePush(): Promise<'ok' | PushState> {
 
   if (state === 'default') {
     try {
-      const s = await m().requestPermission();
-      const A = m.AuthorizationStatus;
-      if (!(s === A.AUTHORIZED || s === A.PROVISIONAL)) return 'denied';
-    } catch {
+      const s = await a.requestPermission();
+      if (!(s === AUTH.AUTHORIZED || s === AUTH.PROVISIONAL)) return 'denied';
+    } catch (e) {
+      console.warn('[push] requestPermission error:', String((e as any)?.message ?? e));
       return 'denied';
     }
   }
@@ -92,12 +148,12 @@ export async function enablePush(): Promise<'ok' | PushState> {
 
 /** Call before signing out: stops notifications for this account on this phone. */
 export async function disablePushForThisDevice() {
-  const m = fb();
-  if (!m) return;
+  const a = api();
+  if (!a) return;
   try {
-    const token: string | null = lastToken ?? (await m().getToken());
+    const token = lastToken ?? (await a.getToken());
     if (token) await dataClient.unregisterDevice(token);
-    await m().deleteToken();
+    await a.deleteToken();
   } catch {
     /* best effort */
   }
@@ -109,14 +165,14 @@ export async function disablePushForThisDevice() {
  * Returns an unsubscribe function.
  */
 export function startPushListeners(onToast: (n: PushToast) => void, onOpen: (url?: string) => void) {
-  const m = fb();
-  if (!m || !platform()) return () => {};
+  const a = api();
+  if (!a || !platform()) return () => {};
 
   const unsubs: Array<() => void> = [];
   try {
     // app is open: the system shows nothing, so we show our own banner
     unsubs.push(
-      m().onMessage(async (msg: any) => {
+      a.onMessage(msg => {
         onToast({
           title: msg?.notification?.title ?? '',
           body: msg?.notification?.body ?? '',
@@ -125,16 +181,15 @@ export function startPushListeners(onToast: (n: PushToast) => void, onOpen: (url
       })
     );
     // tapped while the app was in the background
-    unsubs.push(m().onNotificationOpenedApp((msg: any) => onOpen(msg?.data?.action_url || undefined)));
+    unsubs.push(a.onOpened(msg => onOpen(msg?.data?.action_url || undefined)));
     // tapped while the app was closed
-    m()
-      .getInitialNotification()
-      .then((msg: any) => {
+    a.getInitial()
+      .then(msg => {
         if (msg) onOpen(msg?.data?.action_url || undefined);
       })
       .catch(() => {});
     // FCM rotates tokens now and then
-    unsubs.push(m().onTokenRefresh(() => void syncPushToken()));
+    unsubs.push(a.onTokenRefresh(() => void syncPushToken()));
   } catch (e) {
     console.warn('[push] listeners failed', e);
   }

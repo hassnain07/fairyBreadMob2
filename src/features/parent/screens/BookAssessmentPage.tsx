@@ -96,29 +96,32 @@ function buildAvailableDates(
 function StepStrip({ step }: { step: number }) {
   return (
     <View style={ss.strip}>
-      {STEP_LABELS.map((label, i) => {
-        const done   = step > i + 1;
-        const active = step === i + 1;
-        return (
-          <React.Fragment key={label}>
-            <View style={ss.stepItem}>
-              <View style={[ss.stepDot,
-                done   && ss.stepDotDone,
-                active && ss.stepDotActive,
-              ]}>
+      <View style={ss.dotRow}>
+        {STEP_LABELS.map((_, i) => {
+          const done   = step > i + 1;
+          const active = step === i + 1;
+          return (
+            <React.Fragment key={i}>
+              <View style={[ss.stepDot, done && ss.stepDotDone, active && ss.stepDotActive]}>
                 {done
-                  ? <Check size={10} color="#fff" />
+                  ? <Check size={9} color="#fff" />
                   : <Text style={[ss.stepNum, active && ss.stepNumActive]}>{i + 1}</Text>
                 }
               </View>
-              <Text style={[ss.stepLabel, active && ss.stepLabelActive]}>{label}</Text>
-            </View>
-            {i < STEP_LABELS.length - 1 && (
-              <View style={[ss.connector, done && ss.connectorDone]} />
-            )}
-          </React.Fragment>
-        );
-      })}
+              {i < STEP_LABELS.length - 1 && (
+                <View style={[ss.connector, done && ss.connectorDone]} />
+              )}
+            </React.Fragment>
+          );
+        })}
+      </View>
+      <View style={ss.labelRow}>
+        {STEP_LABELS.map((label, i) => (
+          <Text key={label} style={[ss.stepLabel, step === i + 1 && ss.stepLabelActive]}>
+            {label}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
@@ -311,14 +314,9 @@ export function BookAssessmentPage({ navigation }: Props) {
   return (
     <View style={s.container}>
       {/* Step strip */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={s.stripScroll}
-        contentContainerStyle={{ paddingHorizontal: 16 }}
-      >
+      <View style={s.stripWrap}>
         <StepStrip step={step} />
-      </ScrollView>
+      </View>
 
       <ScrollView
         style={s.scroll}
@@ -666,7 +664,11 @@ const s = StyleSheet.create({
   content:   { padding: 16, gap: 14, paddingBottom: 24 },
 
   /* Step strip */
-  stripScroll: { borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.card },
+  stripWrap: {
+    borderBottomWidth: 1, borderBottomColor: colors.line,
+    backgroundColor: colors.card,
+    paddingHorizontal: 16, paddingVertical: 10,
+  },
 
   /* Step card */
   stepCard: {
@@ -787,20 +789,22 @@ const s = StyleSheet.create({
   successSub:   { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
 });
 
-/* step strip styles separate to avoid bloat */
+/* step strip styles */
 const ss = StyleSheet.create({
-  strip: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  stepItem: { alignItems: 'center', gap: 4 },
+  strip:    { flexDirection: 'column', gap: 5 },
+  dotRow:   { flexDirection: 'row', alignItems: 'center' },
+  labelRow: { flexDirection: 'row' },
   stepDot: {
-    width: 24, height: 24, borderRadius: 12,
-    backgroundColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 22, height: 22, borderRadius: 11,
+    backgroundColor: colors.line,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
-  stepDotDone:   { backgroundColor: colors.status.success.fg },
-  stepDotActive: { backgroundColor: colors.pink },
-  stepNum:       { fontSize: 10, fontWeight: '700', color: colors.muted },
-  stepNumActive: { color: '#fff' },
-  stepLabel:     { fontSize: 9, color: colors.muted, fontWeight: '500' },
-  stepLabelActive:{ color: colors.pink, fontWeight: '700' },
-  connector: { width: 20, height: 2, backgroundColor: colors.line, marginHorizontal: 2, marginBottom: 12 },
-  connectorDone: { backgroundColor: colors.status.success.fg },
+  stepDotDone:     { backgroundColor: colors.status.success.fg },
+  stepDotActive:   { backgroundColor: colors.pink },
+  stepNum:         { fontSize: 9, fontWeight: '700', color: colors.muted },
+  stepNumActive:   { color: '#fff' },
+  stepLabel:       { flex: 1, fontSize: 9, color: colors.mutedSoft, fontWeight: '500', textAlign: 'center' },
+  stepLabelActive: { color: colors.pink, fontWeight: '700' },
+  connector:       { flex: 1, height: 1.5, backgroundColor: colors.line, marginHorizontal: 2 },
+  connectorDone:   { backgroundColor: colors.status.success.fg },
 });

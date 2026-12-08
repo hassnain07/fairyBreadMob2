@@ -147,8 +147,8 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={0}
+      behavior="padding"
+      keyboardVerticalOffset={insets.top + 60}
     >
       {/* ── Navigation header ───────────────────────────────── */}
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>

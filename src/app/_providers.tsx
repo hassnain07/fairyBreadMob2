@@ -80,7 +80,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
+        console.log('[push] effect, user =', user?.id);
         const state = await pushState();
+        console.log('[push] state =', state);
         if (cancelled || state === 'unsupported') return;
         if (state === 'default') await enablePush();   // shows the system permission prompt
         else await syncPushToken();                    // already allowed (or denied -> does nothing)
