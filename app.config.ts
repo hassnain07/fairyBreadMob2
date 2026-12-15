@@ -33,6 +33,16 @@ const config: ExpoConfig = {
     },
     allowBackup: false,
   },
+  web: {
+    bundler: 'metro',
+    output: 'single',
+    favicon: './assets/favicon.png',
+    name: 'Fairybread & Fractions',
+    shortName: 'Fairybread',
+    description: 'Where every student finds their magic.',
+    themeColor: '#F472B6',
+    backgroundColor: '#FFFDF9',
+  },
   plugins: [
     'expo-secure-store',
     ['expo-splash-screen', {

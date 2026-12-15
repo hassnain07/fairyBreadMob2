@@ -1,9 +1,26 @@
 import 'react-native-get-random-values';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as aesjs from 'aes-js';
 
 const OPTS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+
+// On web: SecureStore is unavailable — use localStorage directly
+if (Platform.OS === 'web') {
+  const webStorage = {
+    getItem: async (k: string) => {
+      try { return localStorage.getItem(k); } catch { return null; }
+    },
+    setItem: async (k: string, v: string) => {
+      try { localStorage.setItem(k, v); } catch { /* ignore */ }
+    },
+    removeItem: async (k: string) => {
+      try { localStorage.removeItem(k); } catch { /* ignore */ }
+    },
+  };
+  module.exports = { secureStorage: webStorage };
+}
 
 function getRandomBytes(length: number): Uint8Array {
   try {

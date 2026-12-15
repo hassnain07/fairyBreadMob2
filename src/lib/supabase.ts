@@ -36,7 +36,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 
 export const supabase = createAppSupabase(SUPABASE_URL, SUPABASE_ANON_KEY, {
   storage: secureStorage,
-  detectSessionInUrl: false,
+  detectSessionInUrl: Platform.OS === 'web',
 });
 
 // Token auto-refresh only while the app is foregrounded

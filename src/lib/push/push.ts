@@ -2,20 +2,14 @@ import { Platform } from 'react-native';
 import * as Application from 'expo-application';
 import { dataClient } from '@/lib/data/client';
 
-/**
- * Push notifications via Firebase Cloud Messaging (@react-native-firebase/messaging).
- *
- * Works with BOTH library styles:
- *   - new modular API  (getMessaging(), getToken(m), onMessage(m, cb) …)  – current versions
- *   - old namespaced API (messaging().getToken() …)                         – older versions
- * The native module is loaded lazily so the app still starts when it is missing.
- */
-
 export type PushState = 'unsupported' | 'denied' | 'default' | 'granted';
 export type PushToast = { title: string; body: string; url?: string };
 
-// Firebase's permission status codes
 const AUTH = { NOT_DETERMINED: -1, DENIED: 0, AUTHORIZED: 1, PROVISIONAL: 2 };
+
+function platform(): 'ios' | 'android' | null {
+  return Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : null;
+}
 
 type Api = {
   hasPermission(): Promise<number>;
@@ -32,6 +26,8 @@ type Api = {
 let _api: Api | null | undefined;
 
 function api(): Api | null {
+  // Firebase is native-only — not available on web
+  if (Platform.OS === 'web') return null;
   if (_api !== undefined) return _api;
   try {
     const mod = require('@react-native-firebase/messaging');
@@ -73,10 +69,6 @@ function api(): Api | null {
     _api = null;
   }
   return _api ?? null;
-}
-
-function platform(): 'ios' | 'android' | null {
-  return Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : null;
 }
 
 /** Kept for API compatibility. Android falls back to FCM's default channel (see PUSH_NOTIFICATIONS_SETUP.md). */

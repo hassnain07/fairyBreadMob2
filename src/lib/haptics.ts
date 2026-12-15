@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 export type HapticType = 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection';
@@ -5,6 +6,7 @@ export type HapticType = 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 
 const noop = () => {};
 
 export function triggerHaptic(type: HapticType): void {
+  if (Platform.OS === 'web') return;
   let p: Promise<void>;
   switch (type) {
     case 'light':     p = Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);   break;

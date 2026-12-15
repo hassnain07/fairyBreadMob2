@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
-import { Pressable, StyleSheet, Text } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -17,8 +17,10 @@ import { RootNavigator } from '@/app/navigation/RootNavigator';
 import { linking } from '@/app/navigation/linking';
 import { SplashScreen } from '@/components/layout/SplashScreen';
 
-// Keep the native splash screen up until we manually hide it
-ExpoSplashScreen.preventAutoHideAsync();
+// Keep the native splash screen up until we manually hide it (native only)
+if (Platform.OS !== 'web') {
+  ExpoSplashScreen.preventAutoHideAsync();
+}
 
 // Lets push-notification taps navigate from outside a screen
 const navigationRef = createNavigationContainerRef<any>();
@@ -111,8 +113,7 @@ function RootContent() {
   // Hide native splash + trigger our in-app splash fade-out once ready
   useEffect(() => {
     if (appReady) {
-      ExpoSplashScreen.hideAsync();
-      // Small delay so the transition feels deliberate, not jarring
+      if (Platform.OS !== 'web') ExpoSplashScreen.hideAsync();
       const t = setTimeout(() => setSplashVisible(false), 200);
       return () => clearTimeout(t);
     }
