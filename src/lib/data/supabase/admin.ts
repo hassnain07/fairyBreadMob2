@@ -56,9 +56,16 @@ export async function deleteClosure(sb: AppSupabase, id: string): Promise<void> 
 
 export async function deleteMyAccount(sb: AppSupabase): Promise<void> {
   const { data, error } = await sb.functions.invoke('delete-account');
-  if (error) throw toAppError(error);
-  const result = data as { ok?: boolean; error?: string };
-  if (result?.error) throw toAppError({ message: result.error });
+  if (error) {
+    let code = 'delete_failed';
+    try {
+      const body = await (error as any).context?.json?.();
+      if (body?.error) code = body.error;
+    } catch { /* body not JSON */ }
+    throw toAppError({ message: code });
+  }
+  const code = (data as any)?.error;
+  if (code) throw toAppError({ message: code });
 }
 
 export async function reportContent(

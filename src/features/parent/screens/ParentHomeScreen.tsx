@@ -32,6 +32,8 @@ import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
 import { getActiveTerm } from '@/lib/utils/termUtils';
 import { useSchoolTerms } from '../hooks/useSchoolTerms';
+import { usePushPrompt } from '@/lib/hooks/usePushPrompt';
+import { PushPromptCard } from '@/components/ui/PushPromptCard';
 import type { ParentTabParamList } from '@/app/navigation/types';
 
 type Props = BottomTabScreenProps<ParentTabParamList, 'ParentHome'>;
@@ -58,6 +60,7 @@ export function ParentHomeScreen({ navigation }: Props) {
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const [selectedChildIdx, setSelectedChildIdx] = useState(0);
+  const pushPrompt = usePushPrompt();
 
   const { data: children = [], isLoading: childrenLoading } = useChildren(familyId);
   const { data: gating,        isLoading: gatingLoading   } = useFamilyGating(familyId);
@@ -161,6 +164,11 @@ export function ParentHomeScreen({ navigation }: Props) {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.pink} />}
     >
+      {/* ── Push prompt ── */}
+      {pushPrompt.state === 'show' && (
+        <PushPromptCard onEnable={pushPrompt.onEnable} onDismiss={pushPrompt.onDismiss} />
+      )}
+
       {/* ── Child Switcher ── */}
       {children.length > 1 && (
         <ChildSwitcher

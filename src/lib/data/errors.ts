@@ -54,7 +54,10 @@ const COPY: Record<string, string> = {
   has_future_sessions: 'You have upcoming classes assigned. Ask an admin to reassign them before deleting your account.',
   has_pending_payments: 'You have a pending payment. Please contact the studio to settle it before deleting your account.',
   has_active_bookings: 'You have upcoming bookings. Please contact the studio to cancel them before deleting your account.',
+  has_pending_orders: 'You have a pending shop order. Please wait for it to be processed before deleting your account.',
   delete_failed: 'Account deletion failed. Please try again or contact support.',
+  // messaging
+  blocked: 'You can no longer message this person.',
   // auth / OTP
   otp_invalid: 'That code is incorrect or has expired. Check it, or request a new one.',
   rate_limited: 'Too many attempts. Please wait a minute and try again.',

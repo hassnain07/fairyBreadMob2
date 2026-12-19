@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Modal, TextInput, Linking, Alert, ActivityIndicator,
+  Modal, TextInput, Linking, ActivityIndicator,
 } from 'react-native';
 import { LogOut, Trash2, FileText, Shield } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
@@ -10,13 +10,6 @@ import { dataClient } from '@/lib/data/client';
 
 const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
 const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
-
-const DELETION_ERROR_MESSAGES: Record<string, string> = {
-  last_admin:           'You are the only admin. Assign another admin before deleting your account.',
-  has_future_sessions:  'You have upcoming classes assigned. Ask an admin to reassign them first.',
-  has_pending_payments: 'You have a pending payment. Please contact the studio to settle it first.',
-  has_active_bookings:  'You have upcoming bookings. Please contact the studio to cancel them first.',
-};
 
 export function AccountPage() {
   const { user, signOut } = useAuth();
@@ -45,8 +38,7 @@ export function AccountPage() {
       setShowDeleteModal(false);
       await signOut();
     } catch (e: any) {
-      const code: string = e?.code ?? '';
-      setDeleteError(DELETION_ERROR_MESSAGES[code] ?? e?.message ?? 'Account deletion failed. Please try again.');
+      setDeleteError(e?.message ?? 'Account deletion failed. Please try again.');
     } finally {
       setDeleting(false);
     }
