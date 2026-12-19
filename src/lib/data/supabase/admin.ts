@@ -55,5 +55,45 @@ export async function deleteClosure(sb: AppSupabase, id: string): Promise<void> 
 }
 
 export async function deleteMyAccount(sb: AppSupabase): Promise<void> {
-  throw new Error('Not yet implemented: deleteMyAccount (Edge Function)');
+  const { data, error } = await sb.functions.invoke('delete-account');
+  if (error) throw toAppError(error);
+  const result = data as { ok?: boolean; error?: string };
+  if (result?.error) throw toAppError({ message: result.error });
+}
+
+export async function reportContent(
+  sb: AppSupabase,
+  input: { reportedUserId?: string; messageId?: string; conversationId?: string; reason: string; note?: string }
+): Promise<void> {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw toAppError({ message: 'not_authenticated' });
+  const { error } = await sb.from('content_reports').insert({
+    reporter_id:      user.id,
+    reported_user_id: input.reportedUserId ?? null,
+    message_id:       input.messageId ?? null,
+    conversation_id:  input.conversationId ?? null,
+    reason:           input.reason,
+    note:             input.note ?? null,
+  });
+  if (error) throw toAppError(error);
+}
+
+export async function blockUser(sb: AppSupabase, blockedId: string): Promise<void> {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw toAppError({ message: 'not_authenticated' });
+  const { error } = await sb.from('user_blocks').insert({ blocker_id: user.id, blocked_id: blockedId });
+  if (error) throw toAppError(error);
+}
+
+export async function unblockUser(sb: AppSupabase, blockedId: string): Promise<void> {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw toAppError({ message: 'not_authenticated' });
+  const { error } = await sb.from('user_blocks').delete().eq('blocker_id', user.id).eq('blocked_id', blockedId);
+  if (error) throw toAppError(error);
+}
+
+export async function getBlockedUsers(sb: AppSupabase): Promise<Array<{ blocked_id: string; created_at: string }>> {
+  const { data, error } = await sb.from('user_blocks').select('blocked_id, created_at').order('created_at', { ascending: false });
+  if (error) throw toAppError(error);
+  return data ?? [];
 }

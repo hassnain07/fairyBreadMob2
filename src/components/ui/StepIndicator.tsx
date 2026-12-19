@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { colors, type, space, radius } from '@/theme';
+import { WEB_MAX_WIDTH } from '@/components/layout/WebFrame';
 
 interface StepIndicatorProps {
   steps: string[];
@@ -9,7 +10,7 @@ interface StepIndicatorProps {
 
 export function StepIndicator({ steps, currentStep }: StepIndicatorProps) {
   const { width } = useWindowDimensions();
-  const isTablet = width >= 600;
+  const isTablet = Math.min(width, WEB_MAX_WIDTH) >= 600;   // app is capped at WEB_MAX_WIDTH on web
 
   if (isTablet) {
     // Horizontal layout for tablet

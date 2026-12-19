@@ -18,7 +18,7 @@ const config: ExpoConfig = {
     googleServicesFile: './GoogleService-Info.plist',
     infoPlist: {
       UIBackgroundModes: ['remote-notification'],
-      NSCameraUsageDescription: 'To take a photo of your payment proof or product.',
+      // No NSCameraUsageDescription — app uses photo library only, not camera
       NSPhotoLibraryUsageDescription: 'To attach proof of payment or product photos.',
     },
   },
@@ -26,7 +26,17 @@ const config: ExpoConfig = {
     package: 'au.fairybread.app',
     googleServicesFile: './google-services.json',
     softwareKeyboardLayoutMode: 'resize',
-    permissions: ['INTERNET', 'ACCESS_NETWORK_STATE', 'CAMERA', 'POST_NOTIFICATIONS'],
+    // CAMERA removed: app uses launchImageLibraryAsync only, not the camera
+    permissions: ['INTERNET', 'ACCESS_NETWORK_STATE', 'POST_NOTIFICATIONS'],
+    blockedPermissions: [
+      'android.permission.CAMERA',
+      'android.permission.RECORD_AUDIO',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+      'com.google.android.gms.permission.AD_ID',
+    ],
     adaptiveIcon: {
       foregroundImage: './src/assets/brand/adaptive-foreground.png',
       backgroundColor: '#FFFDF9',
@@ -51,11 +61,17 @@ const config: ExpoConfig = {
       imageWidth:      220,
       resizeMode:      'contain',
     }],
-    ['expo-image-picker', { photosPermission: 'To attach proof of payment or product photos.', cameraPermission: 'To take a photo of your payment proof or product.' }],
-    // Phase A: no expo-font plugin (it doesn't apply in Expo Go)
+    ['expo-image-picker', {
+      photosPermission: 'To attach proof of payment or product photos.',
+      cameraPermission: false,
+      microphonePermission: false,
+    }],
     '@react-native-firebase/app',
-    "@react-native-firebase/messaging",
-    ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
+    '@react-native-firebase/messaging',
+    ['expo-build-properties', {
+      android: { compileSdkVersion: 36, targetSdkVersion: 36, minSdkVersion: 24 },
+      ios: { useFrameworks: 'static' },
+    }],
   ],
   extra: {
     eas: {

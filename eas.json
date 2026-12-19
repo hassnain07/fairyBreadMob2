@@ -1,6 +1,6 @@
 {
     "cli":  {
-                "version":  "\u003e= 12.0.0"
+                "version":  ">= 12.0.0"
             },
     "build":  {
                   "development":  {
@@ -28,11 +28,22 @@
                               },
                   "production":  {
                                      "autoIncrement":  true,
+                                     "android":  {
+                                                     "buildType":  "app-bundle"
+                                                 },
                                      "env":  {
                                                  "EXPO_PUBLIC_SUPABASE_URL":  "https://fcbvpejsqrucnkiamrra.supabase.co",
                                                  "EXPO_PUBLIC_SUPABASE_ANON_KEY":  "sb_publishable_b6MsFPnTijQiZRRllWdU4Q_ZkF4PT_p",
-                                                 "EXPO_PUBLIC_APP_ENV":  "dev"
+                                                 "EXPO_PUBLIC_APP_ENV":  "production"
                                              }
                                  }
-              }
+              },
+    "submit":  {
+                   "production":  {
+                                      "android":  {
+                                                      "serviceAccountKeyPath":  "./play-service-account.json",
+                                                      "track":  "internal"
+                                                  }
+                                  }
+               }
 }

@@ -16,6 +16,7 @@ import { routeFromActionUrl } from '@/lib/utils/routeFromActionUrl';
 import { RootNavigator } from '@/app/navigation/RootNavigator';
 import { linking } from '@/app/navigation/linking';
 import { SplashScreen } from '@/components/layout/SplashScreen';
+import { WebFrame } from '@/components/layout/WebFrame';
 
 // Keep the native splash screen up until we manually hide it (native only)
 if (Platform.OS !== 'web') {
@@ -149,6 +150,7 @@ function RootContent() {
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <WebFrame>
       <SafeAreaProvider>
         <BottomSheetModalProvider>
           <QueryClientProvider client={queryClient}>
@@ -158,6 +160,7 @@ export default function App() {
           </QueryClientProvider>
         </BottomSheetModalProvider>
       </SafeAreaProvider>
+      </WebFrame>
     </GestureHandlerRootView>
   );
 }

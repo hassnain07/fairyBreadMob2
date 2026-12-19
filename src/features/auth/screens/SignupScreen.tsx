@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, Linking } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,6 +10,9 @@ import { AuthShell } from '../components/AuthShell';
 import { AuthFooterRow } from '../components/AuthFooterRow';
 import type { AuthStackProps } from '@/app/navigation/types';
 import { dataClient } from '@/lib/data/client';
+
+const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
+const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
 
 const schema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
@@ -121,6 +124,13 @@ export function SignupScreen({ navigation }: AuthStackProps<'Signup'>) {
         linkLabel="Sign in"
         onPress={() => navigation.push('Login')}
       />
+
+      <Text style={styles.disclaimer}>
+        By creating an account you agree to our{' '}
+        <Text style={styles.disclaimerLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text>
+        {' & '}
+        <Text style={styles.disclaimerLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>.
+      </Text>
     </AuthShell>
   );
 }
@@ -136,5 +146,18 @@ const styles = StyleSheet.create({
   errorText: {
     ...type.small,
     color: colors.error.fg,
+  },
+  disclaimer: {
+    fontFamily: 'DMSans-Regular',
+    fontSize:   11,
+    color:      colors.mutedSoft,
+    textAlign:  'center',
+    lineHeight: 16,
+    marginTop:  4,
+  },
+  disclaimerLink: {
+    color:              colors.teal,
+    fontFamily:         'DMSans-Medium',
+    textDecorationLine: 'underline',
   },
 });

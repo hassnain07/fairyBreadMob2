@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Image,
+  Linking,
   Platform,
   StyleSheet,
   Text,
@@ -12,6 +13,9 @@ import { ArrowRight } from 'lucide-react-native';
 import { colors, type, space, radius } from '@/theme';
 import { Button } from '@/components/ui/Button';
 import type { AuthStackProps } from '@/app/navigation/types';
+
+const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
+const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
 
 export function WelcomeScreen({ navigation }: AuthStackProps<'Welcome'>) {
   const insets = useSafeAreaInsets();
@@ -89,7 +93,10 @@ export function WelcomeScreen({ navigation }: AuthStackProps<'Welcome'>) {
           fullWidth
         />
         <Text style={styles.ctaDisclaimer}>
-          By continuing you agree to our Terms & Privacy Policy.
+          By continuing you agree to our{' '}
+          <Text style={styles.ctaDisclaimerLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text>
+          {' & '}
+          <Text style={styles.ctaDisclaimerLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>.
         </Text>
       </View>
     </View>
@@ -234,5 +241,10 @@ const styles = StyleSheet.create({
     textAlign:   'center',
     marginTop:   space.xs,
     lineHeight:  16,
+  },
+  ctaDisclaimerLink: {
+    color:      colors.teal,
+    fontFamily: 'DMSans-Medium',
+    textDecorationLine: 'underline',
   },
 });

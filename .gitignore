@@ -43,3 +43,6 @@ yarn-error.*
 
 # temporary
 .worktrees/
+
+# Play Store service account key (never commit)
+play-service-account.json

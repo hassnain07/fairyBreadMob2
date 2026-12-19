@@ -128,5 +128,11 @@ export function createSupabaseDataClient(sb: AppSupabase): DataClient {
     getClosures: () => admin.getClosures(sb),
     upsertClosure: (c) => admin.upsertClosure(sb, c),
     deleteClosure: (id) => admin.deleteClosure(sb, id),
+
+    // ── UGC: report & block ───────────────────────────────
+    reportContent: (input) => admin.reportContent(sb, input),
+    blockUser: (blockedId) => admin.blockUser(sb, blockedId),
+    unblockUser: (blockedId) => admin.unblockUser(sb, blockedId),
+    getBlockedUsers: () => admin.getBlockedUsers(sb),
   };
 }

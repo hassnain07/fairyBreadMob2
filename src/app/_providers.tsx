@@ -17,6 +17,7 @@ export interface AuthCtx {
   signIn: (email: string, password: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  enablePushIfNeeded: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthCtx | undefined>(undefined);
@@ -73,19 +74,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, qc]);
 
   // ────────────────────────────────────────────────────────────────
-  // Push notifications: ask once after login, then keep this phone's token registered
+  // Push notifications: sync token if already granted, but do NOT
+  // auto-prompt. The UI calls enablePushIfNeeded() after showing
+  // an in-app pre-prompt (P1 section 2.3).
   // ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
     (async () => {
       try {
-        console.log('[push] effect, user =', user?.id);
         const state = await pushState();
-        console.log('[push] state =', state);
-        if (cancelled || state === 'unsupported') return;
-        if (state === 'default') await enablePush();   // shows the system permission prompt
-        else await syncPushToken();                    // already allowed (or denied -> does nothing)
+        if (cancelled || state === 'unsupported' || state === 'default') return;
+        // Already granted or denied — just sync the token (no prompt)
+        await syncPushToken();
       } catch (e) {
         console.warn('[push] setup failed', e);
       }
@@ -138,12 +139,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signOut: async () => {
         setInAuthFlow(false);
-        await disablePushForThisDevice();      // stop notifications for this account on this phone
+        await disablePushForThisDevice();
         await dataClient.signOut();
         setUser(null);
         queryClient.clear();
       },
       refresh,
+      enablePushIfNeeded: async () => {
+        try {
+          await enablePush();
+        } catch (e) {
+          console.warn('[push] enablePushIfNeeded failed', e);
+        }
+      },
     }),
     [user, loading, inAuthFlow, refresh]
   );

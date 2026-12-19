@@ -1,52 +1,175 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { LogOut } from 'lucide-react-native';
+import React, { useState } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  Modal, TextInput, Linking, Alert, ActivityIndicator,
+} from 'react-native';
+import { LogOut, Trash2, FileText, Shield } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
+import { dataClient } from '@/lib/data/client';
+
+const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
+const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
+
+const DELETION_ERROR_MESSAGES: Record<string, string> = {
+  last_admin:           'You are the only admin. Assign another admin before deleting your account.',
+  has_future_sessions:  'You have upcoming classes assigned. Ask an admin to reassign them first.',
+  has_pending_payments: 'You have a pending payment. Please contact the studio to settle it first.',
+  has_active_bookings:  'You have upcoming bookings. Please contact the studio to cancel them first.',
+};
 
 export function AccountPage() {
   const { user, signOut } = useAuth();
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [confirmText, setConfirmText]         = useState('');
+  const [deleting, setDeleting]               = useState(false);
+  const [deleteError, setDeleteError]         = useState<string | null>(null);
 
   const handleSignOut = async () => {
     await signOut();
   };
 
+  const openDeleteModal = () => {
+    setConfirmText('');
+    setDeleteError(null);
+    setShowDeleteModal(true);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (confirmText !== 'DELETE') return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await dataClient.deleteMyAccount();
+      setShowDeleteModal(false);
+      await signOut();
+    } catch (e: any) {
+      const code: string = e?.code ?? '';
+      setDeleteError(DELETION_ERROR_MESSAGES[code] ?? e?.message ?? 'Account deletion failed. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Profile Section */}
-      <View style={styles.section}>
-        <Text style={[type.h2, { color: colors.ink, marginBottom: space.lg }]}>
-          Account
-        </Text>
+    <>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        {/* Profile Section */}
+        <View style={styles.section}>
+          <Text style={[type.h2, { color: colors.ink, marginBottom: space.lg }]}>Account</Text>
 
-        <View style={[styles.card, shadow.card as object]}>
-          <Text style={[type.caption, { color: colors.muted, textTransform: 'uppercase' }]}>
-            Profile
-          </Text>
-          <Text style={[type.h3, { color: colors.ink, marginTop: space.sm }]}>
-            {user?.fullName}
-          </Text>
-          <Text style={[type.small, { color: colors.muted, marginTop: space.xs }]}>
-            {user?.email}
-          </Text>
+          <View style={[styles.card, shadow.card as object]}>
+            <Text style={[type.caption, { color: colors.muted, textTransform: 'uppercase' }]}>Profile</Text>
+            <Text style={[type.h3, { color: colors.ink, marginTop: space.sm }]}>{user?.fullName}</Text>
+            <Text style={[type.small, { color: colors.muted, marginTop: space.xs }]}>{user?.email}</Text>
+          </View>
         </View>
-      </View>
 
-      {/* Sign Out */}
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={[styles.signOutButton, shadow.card as object]}
-          onPress={handleSignOut}
-        >
-          <LogOut size={18} color={colors.ink} />
-          <Text style={[type.button, { color: colors.ink, marginLeft: space.md }]}>
-            Sign Out
-          </Text>
-        </TouchableOpacity>
-      </View>
+        {/* Legal Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Legal</Text>
+          <View style={[styles.card, shadow.card as object]}>
+            <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(PRIVACY_URL)}>
+              <Shield size={16} color={colors.teal} />
+              <Text style={[type.body, { color: colors.ink, flex: 1, marginLeft: space.sm }]}>Privacy Policy</Text>
+            </TouchableOpacity>
+            <View style={styles.divider} />
+            <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(TERMS_URL)}>
+              <FileText size={16} color={colors.teal} />
+              <Text style={[type.body, { color: colors.ink, flex: 1, marginLeft: space.sm }]}>Terms & Conditions</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
-      <View style={{ height: space.xl }} />
-    </ScrollView>
+        {/* Sign Out */}
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={[styles.signOutButton, shadow.card as object]}
+            onPress={handleSignOut}
+          >
+            <LogOut size={18} color={colors.ink} />
+            <Text style={[type.button, { color: colors.ink, marginLeft: space.md }]}>Sign Out</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Delete Account */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Danger Zone</Text>
+          <TouchableOpacity
+            style={[styles.deleteButton, shadow.card as object]}
+            onPress={openDeleteModal}
+          >
+            <Trash2 size={18} color={colors.error.fg} />
+            <Text style={[type.button, { color: colors.error.fg, marginLeft: space.md }]}>Delete my account</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ height: space.xl }} />
+      </ScrollView>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Delete account?</Text>
+
+            <Text style={styles.modalBody}>
+              This will permanently delete your account, profile, children's data, bookings, assessments and messages.
+            </Text>
+            <Text style={[styles.modalBody, { marginTop: space.sm }]}>
+              Payment records are retained for legal purposes but your personal details will be removed.
+            </Text>
+            <Text style={[styles.modalBody, { marginTop: space.sm, fontFamily: 'DMSans-SemiBold' }]}>
+              This cannot be undone.
+            </Text>
+
+            <Text style={styles.modalPrompt}>Type DELETE to confirm:</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={confirmText}
+              onChangeText={setConfirmText}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder="DELETE"
+              placeholderTextColor={colors.mutedSoft}
+            />
+
+            {deleteError && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{deleteError}</Text>
+              </View>
+            )}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setShowDeleteModal(false)}
+                disabled={deleting}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.confirmDeleteBtn, confirmText !== 'DELETE' && styles.confirmDeleteBtnDisabled]}
+                onPress={handleDeleteAccount}
+                disabled={confirmText !== 'DELETE' || deleting}
+              >
+                {deleting
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Text style={styles.confirmDeleteBtnText}>Delete account</Text>
+                }
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -62,12 +185,31 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: space.xl,
   },
+  sectionLabel: {
+    fontFamily:    'DMSans-Bold',
+    fontSize:      11,
+    color:         colors.mutedSoft,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    marginBottom:  space.sm,
+    paddingHorizontal: space.xs,
+  },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.card,
     padding: space.lg,
     borderWidth: 1,
     borderColor: colors.line,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: space.sm,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.line,
+    marginVertical: space.xs,
   },
   signOutButton: {
     flexDirection: 'row',
@@ -79,5 +221,106 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     paddingVertical: space.md,
     marginTop: space.lg,
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.error.bg,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.error.border,
+    paddingVertical: space.md,
+  },
+  // Modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: space.lg,
+  },
+  modalCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    padding: space.xl,
+    width: '100%',
+    maxWidth: 420,
+  },
+  modalTitle: {
+    fontFamily: 'DMSans-Bold',
+    fontSize: 20,
+    color: colors.ink,
+    marginBottom: space.md,
+  },
+  modalBody: {
+    fontFamily: 'DMSans-Regular',
+    fontSize: 14,
+    color: colors.muted,
+    lineHeight: 20,
+  },
+  modalPrompt: {
+    fontFamily: 'DMSans-SemiBold',
+    fontSize: 13,
+    color: colors.ink,
+    marginTop: space.lg,
+    marginBottom: space.sm,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    fontFamily: 'DMSans-Regular',
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.paper,
+  },
+  errorBox: {
+    backgroundColor: colors.error.bg,
+    borderRadius: radius.md,
+    padding: space.md,
+    borderWidth: 1,
+    borderColor: colors.error.border,
+    marginTop: space.md,
+  },
+  errorText: {
+    fontFamily: 'DMSans-Regular',
+    fontSize: 13,
+    color: colors.error.fg,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: space.md,
+    marginTop: space.xl,
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+  },
+  cancelBtnText: {
+    fontFamily: 'DMSans-SemiBold',
+    fontSize: 15,
+    color: colors.ink,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    paddingVertical: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.error.fg,
+    alignItems: 'center',
+  },
+  confirmDeleteBtnDisabled: {
+    opacity: 0.4,
+  },
+  confirmDeleteBtnText: {
+    fontFamily: 'DMSans-SemiBold',
+    fontSize: 15,
+    color: '#fff',
   },
 });

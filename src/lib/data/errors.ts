@@ -49,6 +49,12 @@ const COPY: Record<string, string> = {
   order_not_found: "We couldn't find that order.",
   invalid_transition: "That status change isn't allowed from the current status.",
   payment_required: 'Verify the payment before moving this order to Processing.',
+  // account deletion
+  last_admin: 'You are the only admin. Assign another admin before deleting your account.',
+  has_future_sessions: 'You have upcoming classes assigned. Ask an admin to reassign them before deleting your account.',
+  has_pending_payments: 'You have a pending payment. Please contact the studio to settle it before deleting your account.',
+  has_active_bookings: 'You have upcoming bookings. Please contact the studio to cancel them before deleting your account.',
+  delete_failed: 'Account deletion failed. Please try again or contact support.',
   // auth / OTP
   otp_invalid: 'That code is incorrect or has expired. Check it, or request a new one.',
   rate_limited: 'Too many attempts. Please wait a minute and try again.',
