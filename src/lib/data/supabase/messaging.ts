@@ -134,6 +134,7 @@ export async function sendMessage(sb: AppSupabase, conversationId: string, body:
   return {
     id: result.id,
     conversation_id: result.conversation_id,
+    sender_id: result.sender_id ?? null,
     sender_role: result.sender_role,
     sender_name: result.sender_name,
     body: result.body,
@@ -165,6 +166,7 @@ export function onMessagesChange(
         callback({
           id: message.id,
           conversation_id: message.conversation_id,
+          sender_id: message.sender_id ?? null,
           sender_role: message.sender_role,
           sender_name: message.sender_name,
           body: message.body,

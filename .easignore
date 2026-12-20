@@ -1,0 +1,13 @@
+# Files excluded from EAS build uploads
+*.test.ts
+*.test.tsx
+*.test.js
+termUtils.test.ts
+money.test.ts
+TASK_3_SUMMARY.md
+GOOGLE_PLAY_COMPLIANCE.md
+test-utils.js
+docs/
+.kiro/
+reference/
+fairybread-mobile.zip

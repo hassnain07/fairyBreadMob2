@@ -165,8 +165,12 @@ export function ParentHomeScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.pink} />}
     >
       {/* ── Push prompt ── */}
-      {pushPrompt.state === 'show' && (
-        <PushPromptCard onEnable={pushPrompt.onEnable} onDismiss={pushPrompt.onDismiss} />
+      {(pushPrompt.state === 'show' || pushPrompt.state === 'denied') && (
+        <PushPromptCard
+          onEnable={pushPrompt.onEnable}
+          onDismiss={pushPrompt.onDismiss}
+          denied={pushPrompt.state === 'denied'}
+        />
       )}
 
       {/* ── Child Switcher ── */}

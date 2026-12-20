@@ -53,7 +53,9 @@ export function usePushPrompt() {
     setState('idle');
     await enablePushIfNeeded();
     const ps = await pushState();
-    setState(ps === 'granted' ? 'granted' : 'denied');
+    // 'denied' means the OS dialog was dismissed without granting — keep showing
+    // the card in 'denied' state so the caller can show a settings hint.
+    setState(ps === 'granted' ? 'granted' : ps === 'denied' ? 'denied' : 'idle');
   }, [enablePushIfNeeded]);
 
   const onDismiss = useCallback(async () => {

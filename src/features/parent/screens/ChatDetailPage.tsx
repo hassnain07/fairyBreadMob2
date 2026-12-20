@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Send } from 'lucide-react-native';
+import { ArrowLeft, Flag, Send, UserX, X } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -28,6 +31,111 @@ function initials(name: string): string {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 }
 
+// ── Report sheet ──────────────────────────────────────────────────────────────
+
+const REPORT_REASONS = [
+  'Harassment or bullying',
+  'Inappropriate content',
+  'Spam',
+  'Other',
+];
+
+function ReportSheet({
+  message,
+  onClose,
+}: {
+  message: ChatMessage;
+  onClose: () => void;
+}) {
+  const [reason, setReason]   = useState('');
+  const [note, setNote]       = useState('');
+  const [loading, setLoading] = useState(false);
+  const [done, setDone]       = useState(false);
+
+  const submit = async () => {
+    if (!reason) return;
+    setLoading(true);
+    try {
+      await dataClient.reportContent({
+        reportedUserId:  message.sender_id ?? undefined,
+        messageId:       message.id,
+        conversationId:  message.conversation_id,
+        reason,
+        note: note.trim() || undefined,
+      });
+      setDone(true);
+    } catch {
+      Alert.alert('Error', 'Could not submit report. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Pressable style={sty.backdrop} onPress={onClose}>
+      <Pressable style={sty.sheet} onPress={e => e.stopPropagation()}>
+        <View style={sty.sheetHandle} />
+        <View style={sty.sheetHeader}>
+          <Flag size={18} color={colors.pink} />
+          <Text style={sty.sheetTitle}>Report message</Text>
+          <TouchableOpacity onPress={onClose} hitSlop={12} style={{ marginLeft: 'auto' }}>
+            <X size={18} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
+
+        {done ? (
+          <View style={{ padding: space.lg, alignItems: 'center', gap: space.md }}>
+            <Text style={sty.doneText}>Thank you — your report has been submitted.</Text>
+            <TouchableOpacity style={sty.closeBtn} onPress={onClose}>
+              <Text style={sty.closeBtnText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            <Text style={sty.sheetDesc}>Select a reason:</Text>
+            {REPORT_REASONS.map(r => (
+              <TouchableOpacity
+                key={r}
+                style={[sty.reasonRow, reason === r && sty.reasonRowActive]}
+                onPress={() => setReason(r)}
+                activeOpacity={0.7}
+              >
+                <Text style={[sty.reasonText, reason === r && sty.reasonTextActive]}>{r}</Text>
+              </TouchableOpacity>
+            ))}
+            <TextInput
+              style={sty.noteInput}
+              placeholder="Additional details (optional)"
+              placeholderTextColor={colors.muted}
+              value={note}
+              onChangeText={setNote}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+            <View style={sty.sheetFooter}>
+              <TouchableOpacity style={sty.cancelBtn} onPress={onClose}>
+                <Text style={sty.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[sty.submitBtn, (!reason || loading) && sty.submitBtnDisabled]}
+                onPress={submit}
+                disabled={!reason || loading}
+              >
+                {loading
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Text style={sty.submitBtnText}>Submit report</Text>
+                }
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+        <View style={{ height: space.xl }} />
+      </Pressable>
+    </Pressable>
+  );
+}
+
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'ChatDetail'>) {
@@ -35,10 +143,11 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
-  const [messages, setMessages]   = useState<ChatMessage[]>([]);
-  const [draft, setDraft]         = useState('');
-  const [loading, setLoading]     = useState(true);
-  const [sendError, setSendError] = useState<string | null>(null);
+  const [messages, setMessages]         = useState<ChatMessage[]>([]);
+  const [draft, setDraft]               = useState('');
+  const [loading, setLoading]           = useState(true);
+  const [sendError, setSendError]       = useState<string | null>(null);
+  const [reportMsg, setReportMsg]       = useState<ChatMessage | null>(null);
 
   const flatListRef  = useRef<FlatList>(null);
   const sendMutation = useSendMessage();
@@ -95,20 +204,18 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
     setDraft('');
     setSendError(null);
 
-    // Optimistic message
     const optimistic: ChatMessage = {
-      id:            `tmp-${Date.now()}`,
+      id:              `tmp-${Date.now()}`,
       conversation_id: conversationId,
-      sender_role:   user?.role as ChatMessage['sender_role'],
-      sender_name:   user?.fullName ?? user?.firstName ?? '',
+      sender_role:     user?.role as ChatMessage['sender_role'],
+      sender_name:     user?.fullName ?? user?.firstName ?? '',
       body,
-      created_at:    new Date().toISOString(),
+      created_at:      new Date().toISOString(),
     };
     setMessages(prev => [...prev, optimistic]);
 
     try {
       await sendMutation.mutateAsync({ conversationId, body });
-      // Refresh from server to get real ID
       const updated = await dataClient.getMessages(conversationId);
       setMessages(
         (updated ?? []).slice().sort(
@@ -116,12 +223,53 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
         )
       );
     } catch (e: any) {
-      // Roll back optimistic
       setMessages(prev => prev.filter(m => m.id !== optimistic.id));
       setDraft(body);
       setSendError(e?.message ?? 'Failed to send. Tap to retry.');
     }
   }, [draft, conversationId, user, sendMutation]);
+
+  // ── Long-press: report / block ──────────────────────────────────────────────
+  const handleLongPress = useCallback((item: ChatMessage) => {
+    const isOwn = item.sender_role === user?.role;
+    if (isOwn || !item.sender_id) return; // can only act on others' messages
+
+    Alert.alert(
+      'Message options',
+      undefined,
+      [
+        {
+          text: 'Report message',
+          onPress: () => setReportMsg(item),
+        },
+        {
+          text: 'Block this person',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Block this person?',
+              'They will no longer be able to message you.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Block',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      await dataClient.blockUser(item.sender_id!);
+                    } catch (e: any) {
+                      Alert.alert('Error', e?.message ?? 'Could not block user.');
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
+  }, [user?.role]);
 
   // ── Render list item ────────────────────────────────────────────────────────
   const renderItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => {
@@ -131,16 +279,20 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
       dayKey(item.created_at) !== dayKey(messages[index - 1].created_at);
 
     return (
-      <>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onLongPress={() => handleLongPress(item)}
+        delayLongPress={400}
+      >
         {showDivider && <DayDivider iso={item.created_at} />}
         <ChatBubble
           message={item}
           isOwn={isOwn}
           showSenderName={!isOwn}
         />
-      </>
+      </TouchableOpacity>
     );
-  }, [messages]);
+  }, [messages, user?.role, handleLongPress]);
 
   const canSend = draft.trim().length > 0 && !sendMutation.isPending;
 
@@ -160,7 +312,6 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
           <ArrowLeft size={22} color={colors.ink} />
         </TouchableOpacity>
 
-        {/* Avatar + name */}
         <View style={styles.headerCenter}>
           <View style={styles.headerAvatar}>
             <Text style={styles.headerAvatarText}>{initials(otherPartyName)}</Text>
@@ -175,7 +326,6 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
           </View>
         </View>
 
-        {/* Spacer to keep centre centred */}
         <View style={{ width: 40 }} />
       </View>
 
@@ -243,6 +393,18 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
           )}
         </TouchableOpacity>
       </View>
+
+      {/* ── Report sheet ─────────────────────────────────── */}
+      <Modal
+        visible={!!reportMsg}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReportMsg(null)}
+      >
+        {reportMsg && (
+          <ReportSheet message={reportMsg} onClose={() => setReportMsg(null)} />
+        )}
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -250,15 +412,9 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.paper,
-  },
-  flex: {
-    flex: 1,
-  },
+  root: { flex: 1, backgroundColor: colors.paper },
+  flex: { flex: 1 },
 
-  // header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -272,102 +428,89 @@ const styles = StyleSheet.create({
       android: { elevation: 1 },
     }),
   },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerCenter: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
+  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   headerAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.pinkSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: colors.pinkSoft, alignItems: 'center', justifyContent: 'center',
   },
-  headerAvatarText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.pink,
-    letterSpacing: 0.5,
-  },
+  headerAvatarText: { fontSize: 13, fontWeight: '700', color: colors.pink, letterSpacing: 0.5 },
 
-  // list
-  listContent: {
-    paddingTop: space.lg,
-    paddingBottom: space.md,
-  },
-  loadingWrap: {
-    flex: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xl,
-  },
-  emptyWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.xl,
-  },
+  listContent: { paddingTop: space.lg, paddingBottom: space.md },
+  loadingWrap: { flex: 1, paddingHorizontal: space.lg, paddingTop: space.xl },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
 
-  // error
   errorBanner: {
-    marginHorizontal: space.lg,
-    marginBottom: space.sm,
-    backgroundColor: colors.error.bg,
-    borderRadius: radius.md,
-    padding: space.md,
-    borderWidth: 1,
-    borderColor: colors.error.border,
+    marginHorizontal: space.lg, marginBottom: space.sm,
+    backgroundColor: colors.error.bg, borderRadius: radius.md,
+    padding: space.md, borderWidth: 1, borderColor: colors.error.border,
   },
 
-  // input bar
   inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingHorizontal: space.md,
-    paddingTop: space.sm,
-    gap: space.sm,
-    backgroundColor: colors.card,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
+    flexDirection: 'row', alignItems: 'flex-end',
+    paddingHorizontal: space.md, paddingTop: space.sm, gap: space.sm,
+    backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line,
   },
   input: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
+    flex: 1, minHeight: 44, maxHeight: 120,
+    backgroundColor: colors.surface, borderRadius: radius.card,
     paddingHorizontal: space.md,
     paddingVertical: Platform.OS === 'ios' ? 11 : space.sm,
-    fontSize: 15,
-    color: colors.ink,
-    borderWidth: 1,
-    borderColor: colors.line,
-    lineHeight: 20,
+    fontSize: 15, color: colors.ink, borderWidth: 1, borderColor: colors.line, lineHeight: 20,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.line,
   },
   sendBtnActive: {
-    backgroundColor: colors.pink,
-    borderColor: colors.pink,
+    backgroundColor: colors.pink, borderColor: colors.pink,
     ...Platform.select({
       ios:     { shadowColor: colors.pink, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
       android: { elevation: 3 },
     }),
   },
+});
+
+const sty = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: colors.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: space.lg, paddingTop: space.sm, maxHeight: '85%',
+  },
+  sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.line, alignSelf: 'center', marginBottom: space.lg },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
+  sheetTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 18, color: colors.ink },
+  sheetDesc: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.muted, marginBottom: space.sm },
+  reasonRow: {
+    paddingVertical: space.md, paddingHorizontal: space.md,
+    borderRadius: radius.md, borderWidth: 1, borderColor: colors.line,
+    marginBottom: space.sm, backgroundColor: colors.surface,
+  },
+  reasonRowActive: { borderColor: colors.pink, backgroundColor: colors.pinkSoft },
+  reasonText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.ink },
+  reasonTextActive: { fontFamily: 'DMSans-SemiBold', color: colors.pink },
+  noteInput: {
+    backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md,
+    minHeight: 72, borderWidth: 1, borderColor: colors.line,
+    fontSize: 14, color: colors.ink, lineHeight: 20, marginTop: space.sm,
+  },
+  sheetFooter: { flexDirection: 'row', gap: space.md, marginTop: space.lg },
+  cancelBtn: {
+    flex: 1, paddingVertical: space.md, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.line, alignItems: 'center',
+  },
+  cancelBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.ink },
+  submitBtn: {
+    flex: 2, paddingVertical: space.md, borderRadius: radius.md,
+    backgroundColor: colors.pink, alignItems: 'center',
+  },
+  submitBtnDisabled: { opacity: 0.4 },
+  submitBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: '#fff' },
+  doneText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 20 },
+  closeBtn: {
+    paddingVertical: space.md, paddingHorizontal: space.xl,
+    borderRadius: radius.md, backgroundColor: colors.pinkSoft,
+  },
+  closeBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.pink },
 });

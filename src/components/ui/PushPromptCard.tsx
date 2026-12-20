@@ -6,9 +6,10 @@ import { colors, space, radius, shadow, type } from '@/theme';
 interface Props {
   onEnable: () => void;
   onDismiss: () => void;
+  denied?: boolean;
 }
 
-export function PushPromptCard({ onEnable, onDismiss }: Props) {
+export function PushPromptCard({ onEnable, onDismiss, denied }: Props) {
   return (
     <View style={[styles.card, shadow.card as object]}>
       <View style={styles.iconWrap}>
@@ -19,13 +20,20 @@ export function PushPromptCard({ onEnable, onDismiss }: Props) {
         <Text style={styles.body}>
           Get reminders for classes, payments and messages.
         </Text>
+        {denied && (
+          <Text style={styles.deniedHint}>
+            Notifications are blocked. Open Settings to allow them.
+          </Text>
+        )}
       </View>
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.enableBtn} onPress={onEnable}>
-          <Text style={styles.enableBtnText}>Enable</Text>
-        </TouchableOpacity>
+        {!denied && (
+          <TouchableOpacity style={styles.enableBtn} onPress={onEnable}>
+            <Text style={styles.enableBtnText}>Enable</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.dismissBtn} onPress={onDismiss}>
-          <Text style={styles.dismissBtnText}>Not now</Text>
+          <Text style={styles.dismissBtnText}>{denied ? 'Dismiss' : 'Not now'}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -93,5 +101,12 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans-Regular',
     fontSize: 13,
     color: colors.muted,
+  },
+  deniedHint: {
+    fontFamily: 'DMSans-Regular',
+    fontSize: 11,
+    color: colors.muted,
+    lineHeight: 15,
+    marginTop: 4,
   },
 });

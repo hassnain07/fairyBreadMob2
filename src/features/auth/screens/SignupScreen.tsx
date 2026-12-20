@@ -11,8 +11,7 @@ import { AuthFooterRow } from '../components/AuthFooterRow';
 import type { AuthStackProps } from '@/app/navigation/types';
 import { dataClient } from '@/lib/data/client';
 
-const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
-const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
+import { PRIVACY_URL, TERMS_URL } from '@/lib/legal';
 
 const schema = z.object({
   firstName: z.string().min(1, 'First name is required.'),

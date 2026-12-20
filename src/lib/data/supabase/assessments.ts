@@ -34,6 +34,7 @@ export async function getTeacherAssessments(sb: AppSupabase): Promise<Assessment
   const { data, error } = await sb
     .from('assessments')
     .select(ASSESSMENT_SELECT)
+    .not('teacher_id', 'is', null)
     .order('scheduled_date', { ascending: true });
 
   if (error) throw toAppError(error);

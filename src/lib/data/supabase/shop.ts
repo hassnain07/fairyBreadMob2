@@ -123,7 +123,9 @@ export async function getShopReceiptUrl(sb: AppSupabase, orderId: string): Promi
     .eq('id', orderId)
     .single();
 
-  if (error || !data?.receipt_path) return null;
+  // 'deleted' is the placeholder written by the delete-account function after
+  // the real storage object has been removed. Treat it as no receipt.
+  if (error || !data?.receipt_path || data.receipt_path === 'deleted') return null;
 
   const { data: url } = await sb.storage
     .from('shop-receipts')

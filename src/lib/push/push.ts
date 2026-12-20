@@ -107,7 +107,6 @@ export async function syncPushToken(): Promise<string | null> {
       appVersion: Application.nativeApplicationVersion ?? undefined,
       locale: Intl.DateTimeFormat().resolvedOptions().locale,
     });
-    console.log('[push] device registered');
     lastToken = token;
     return token;
   } catch (e) {

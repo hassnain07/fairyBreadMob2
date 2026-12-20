@@ -14,8 +14,7 @@ import { colors, type, space, radius } from '@/theme';
 import { Button } from '@/components/ui/Button';
 import type { AuthStackProps } from '@/app/navigation/types';
 
-const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
-const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
+import { PRIVACY_URL, TERMS_URL } from '@/lib/legal';
 
 export function WelcomeScreen({ navigation }: AuthStackProps<'Welcome'>) {
   const insets = useSafeAreaInsets();

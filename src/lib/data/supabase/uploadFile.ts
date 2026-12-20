@@ -29,10 +29,6 @@ function b64ToBuffer(input: string): ArrayBuffer {
   return out.buffer.slice(0, o);
 }
 
-function preview(b: ArrayBuffer) {
-  return Array.from(new Uint8Array(b.slice(0, 16))).map(x => x.toString(16).padStart(2, '0')).join(' ');
-}
-
 function looksLikeRealFile(b: ArrayBuffer) {
   const u = new Uint8Array(b.slice(0, 12));
   if (u.length < 8) return false;
@@ -72,10 +68,9 @@ async function readBytes(file: LocalFile): Promise<ArrayBuffer> {
   for (const [name, run] of strategies) {
     try {
       const b = await run();
-      console.log('[read]', name, 'bytes=', b.byteLength, 'head=', preview(b));
       if (looksLikeRealFile(b)) return b;
-    } catch (e) {
-      console.log('[read] failed:', name, String(e));
+    } catch {
+      // try next strategy
     }
   }
   throw new Error('unreadable');
@@ -93,7 +88,6 @@ export async function uploadLocalFile(
   try {
     bytes = await readBytes(file);
   } catch {
-    console.log('[uploadLocalFile] could not read', file.uri);
     return { error: { message: 'The selected file could not be read. Please pick it again.' } };
   }
 
@@ -115,7 +109,6 @@ export async function uploadLocalFile(
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    console.log('[upload failed]', res.status, 'reply=', text);
     return { error: { message: text || `Upload failed (HTTP ${res.status})` } };
   }
   return { error: null };

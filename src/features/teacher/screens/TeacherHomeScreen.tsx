@@ -19,6 +19,8 @@ import { useAuth } from '@/app/_providers';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { dataClient } from '@/lib/data/client';
 import { qk } from '@/lib/data/queryKeys';
+import { usePushPrompt } from '@/lib/hooks/usePushPrompt';
+import { PushPromptCard } from '@/components/ui/PushPromptCard';
 import type { ClassSession } from '@/types/teacher';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -90,6 +92,7 @@ export function TeacherHomeScreen({ navigation }: any) {
   const { user, teacherId } = useAuth();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const pushPrompt = usePushPrompt();
 
   const todayStart = useMemo(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString();
@@ -135,6 +138,15 @@ export function TeacherHomeScreen({ navigation }: any) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.teal} />}
       showsVerticalScrollIndicator={false}
     >
+      {/* ── Push prompt ──────────────────────────────── */}
+      {(pushPrompt.state === 'show' || pushPrompt.state === 'denied') && (
+        <PushPromptCard
+          onEnable={pushPrompt.onEnable}
+          onDismiss={pushPrompt.onDismiss}
+          denied={pushPrompt.state === 'denied'}
+        />
+      )}
+
       {/* ── Greeting ─────────────────────────────────── */}
       <View style={styles.greetingWrap}>
         <Text style={styles.greeting}>{greet(user?.firstName ?? 'there')}</Text>

@@ -92,6 +92,7 @@ export type AdminMoreStackParamList = {
   ShopProducts: undefined;
   Settings: undefined;
   Notifications: undefined;
+  ContentReports: undefined;
   Account: undefined;
 };
 

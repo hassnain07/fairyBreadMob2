@@ -39,6 +39,7 @@ import { AdminShopOrdersPage }    from '@/features/admin/screens/AdminShopOrders
 import { AdminShopProductsPage }  from '@/features/admin/screens/AdminShopProductsPage';
 import { AdminSettingsPage }      from '@/features/admin/screens/AdminSettingsPage';
 import { AdminMyTeachingPage }    from '@/features/admin/screens/AdminMyTeachingPage';
+import { AdminContentReportsPage } from '@/features/admin/screens/AdminContentReportsPage';
 
 const Stack = createNativeStackNavigator<AdminMoreStackParamList>();
 
@@ -82,7 +83,8 @@ const SECTIONS: MenuSection[] = [
   {
     title: 'Account',
     items: [
-      { label: 'Notifications',   sub: 'Alerts & preferences',        icon: Bell,     screen: 'Notifications', accent: { bg: colors.yellowSoft, fg: colors.avatar.yellow.fg } },
+      { label: 'Notifications',   sub: 'Alerts & preferences',        icon: Bell,     screen: 'Notifications',   accent: { bg: colors.yellowSoft, fg: colors.avatar.yellow.fg } },
+      { label: 'Content Reports',  sub: 'Review flagged messages',     icon: ClipboardList, screen: 'ContentReports', accent: { bg: colors.status.danger.bg, fg: colors.status.danger.fg } },
       { label: 'Settings',        sub: 'App config & documents',     icon: Settings, screen: 'Settings',     accent: { bg: colors.surface,   fg: colors.muted            } },
       { label: 'Account Settings', sub: 'Profile & sign out',        icon: Users,    screen: 'Account',     accent: { bg: colors.surface,   fg: colors.muted            } },
     ],
@@ -221,8 +223,9 @@ export function AdminMoreStack() {
       <Stack.Screen name="ShopOrders"   component={AdminShopOrdersPage}   options={{ title: 'Shop Orders'   }} />
       <Stack.Screen name="ShopProducts" component={AdminShopProductsPage} options={{ title: 'Shop Products' }} />
       <Stack.Screen name="Settings"     component={AdminSettingsPage}     options={{ title: 'Settings'      }} />
-      <Stack.Screen name="Notifications" component={NotificationsPage}     options={{ title: 'Notifications' }} />
-      <Stack.Screen name="Account"      component={AccountPage}           options={{ title: 'Account Settings' }} />
+      <Stack.Screen name="Notifications"    component={NotificationsPage}        options={{ title: 'Notifications'    }} />
+      <Stack.Screen name="ContentReports"   component={AdminContentReportsPage}  options={{ title: 'Content Reports'  }} />
+      <Stack.Screen name="Account"          component={AccountPage}              options={{ title: 'Account Settings' }} />
     </Stack.Navigator>
   );
 }

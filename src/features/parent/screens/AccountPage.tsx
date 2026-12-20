@@ -1,27 +1,41 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Modal, TextInput, Linking, ActivityIndicator,
 } from 'react-native';
-import { LogOut, Trash2, FileText, Shield } from 'lucide-react-native';
+import { Bell, ExternalLink, FileText, LogOut, Shield, Trash2 } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
 import { dataClient } from '@/lib/data/client';
-
-const PRIVACY_URL = 'https://fairybreadfractions.com.au/privacy';
-const TERMS_URL   = 'https://fairybreadfractions.com.au/terms';
+import { pushState } from '@/lib/push/push';
+import { PRIVACY_URL, TERMS_URL, DELETE_ACCOUNT_URL } from '@/lib/legal';
 
 export function AccountPage() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, enablePushIfNeeded } = useAuth();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [confirmText, setConfirmText]         = useState('');
   const [deleting, setDeleting]               = useState(false);
   const [deleteError, setDeleteError]         = useState<string | null>(null);
 
-  const handleSignOut = async () => {
-    await signOut();
+  // ── Push notification state ───────────────────────────────────────────────
+  const [pushStatus, setPushStatus] = useState<'loading' | 'granted' | 'denied' | 'default'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    pushState().then(s => {
+      if (!cancelled) setPushStatus(s === 'unsupported' ? 'default' : s);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleEnablePush = async () => {
+    await enablePushIfNeeded();
+    const s = await pushState();
+    setPushStatus(s === 'unsupported' ? 'default' : s);
   };
+
+  const handleSignOut = async () => { await signOut(); };
 
   const openDeleteModal = () => {
     setConfirmText('');
@@ -44,6 +58,12 @@ export function AccountPage() {
     }
   };
 
+  const pushLabel =
+    pushStatus === 'loading'  ? 'Checking…' :
+    pushStatus === 'granted'  ? 'On — notifications are enabled' :
+    pushStatus === 'denied'   ? 'Blocked in system settings' :
+                                'Off — tap to enable';
+
   return (
     <>
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -55,6 +75,34 @@ export function AccountPage() {
             <Text style={[type.caption, { color: colors.muted, textTransform: 'uppercase' }]}>Profile</Text>
             <Text style={[type.h3, { color: colors.ink, marginTop: space.sm }]}>{user?.fullName}</Text>
             <Text style={[type.small, { color: colors.muted, marginTop: space.xs }]}>{user?.email}</Text>
+          </View>
+        </View>
+
+        {/* Notifications Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Notifications</Text>
+          <View style={[styles.card, shadow.card as object]}>
+            <View style={styles.legalRow}>
+              <Bell size={16} color={colors.pink} />
+              <Text style={[type.body, { color: colors.ink, flex: 1, marginLeft: space.sm }]}>
+                {pushLabel}
+              </Text>
+              {pushStatus === 'default' && (
+                <TouchableOpacity onPress={handleEnablePush} style={styles.actionBtn}>
+                  <Text style={styles.actionBtnText}>Enable</Text>
+                </TouchableOpacity>
+              )}
+              {pushStatus === 'denied' && (
+                <TouchableOpacity onPress={() => Linking.openSettings()} style={styles.actionBtn}>
+                  <Text style={styles.actionBtnText}>Settings</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            {pushStatus === 'denied' && (
+              <Text style={styles.pushHint}>
+                Notifications are blocked. Open Settings → Notifications to allow them.
+              </Text>
+            )}
           </View>
         </View>
 
@@ -70,6 +118,11 @@ export function AccountPage() {
             <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(TERMS_URL)}>
               <FileText size={16} color={colors.teal} />
               <Text style={[type.body, { color: colors.ink, flex: 1, marginLeft: space.sm }]}>Terms & Conditions</Text>
+            </TouchableOpacity>
+            <View style={styles.divider} />
+            <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)}>
+              <ExternalLink size={16} color={colors.teal} />
+              <Text style={[type.body, { color: colors.ink, flex: 1, marginLeft: space.sm }]}>Delete account (web)</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -166,153 +219,71 @@ export function AccountPage() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.paper,
-  },
-  content: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
-  },
-  section: {
-    marginBottom: space.xl,
-  },
+  container: { flex: 1, backgroundColor: colors.paper },
+  content: { paddingHorizontal: space.lg, paddingVertical: space.lg },
+  section: { marginBottom: space.xl },
   sectionLabel: {
-    fontFamily:    'DMSans-Bold',
-    fontSize:      11,
-    color:         colors.mutedSoft,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginBottom:  space.sm,
-    paddingHorizontal: space.xs,
+    fontFamily: 'DMSans-Bold', fontSize: 11, color: colors.mutedSoft,
+    letterSpacing: 1.2, textTransform: 'uppercase',
+    marginBottom: space.sm, paddingHorizontal: space.xs,
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
+    backgroundColor: colors.card, borderRadius: radius.card,
+    padding: space.lg, borderWidth: 1, borderColor: colors.line,
   },
-  legalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.sm,
+  legalRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm },
+  divider: { height: 1, backgroundColor: colors.line, marginVertical: space.xs },
+  actionBtn: {
+    backgroundColor: colors.pinkSoft, borderRadius: radius.md,
+    paddingHorizontal: space.md, paddingVertical: space.xs,
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.line,
-    marginVertical: space.xs,
+  actionBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 12, color: colors.pink },
+  pushHint: {
+    fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.muted,
+    lineHeight: 16, marginTop: space.xs,
   },
   signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    borderWidth: 2,
-    borderColor: colors.line,
-    paddingVertical: space.md,
-    marginTop: space.lg,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.card, borderRadius: radius.card,
+    borderWidth: 2, borderColor: colors.line,
+    paddingVertical: space.md, marginTop: space.lg,
   },
   deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.error.bg,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.error.border,
-    paddingVertical: space.md,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.error.bg, borderRadius: radius.card,
+    borderWidth: 1, borderColor: colors.error.border, paddingVertical: space.md,
   },
-  // Modal
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: space.lg,
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center', padding: space.lg,
   },
   modalCard: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    padding: space.xl,
-    width: '100%',
-    maxWidth: 420,
+    backgroundColor: colors.card, borderRadius: radius.card,
+    padding: space.xl, width: '100%', maxWidth: 420,
   },
-  modalTitle: {
-    fontFamily: 'DMSans-Bold',
-    fontSize: 20,
-    color: colors.ink,
-    marginBottom: space.md,
-  },
-  modalBody: {
-    fontFamily: 'DMSans-Regular',
-    fontSize: 14,
-    color: colors.muted,
-    lineHeight: 20,
-  },
-  modalPrompt: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 13,
-    color: colors.ink,
-    marginTop: space.lg,
-    marginBottom: space.sm,
-  },
+  modalTitle: { fontFamily: 'DMSans-Bold', fontSize: 20, color: colors.ink, marginBottom: space.md },
+  modalBody: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.muted, lineHeight: 20 },
+  modalPrompt: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.ink, marginTop: space.lg, marginBottom: space.sm },
   modalInput: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    fontFamily: 'DMSans-Regular',
-    fontSize: 15,
-    color: colors.ink,
-    backgroundColor: colors.paper,
+    borderWidth: 1, borderColor: colors.line, borderRadius: radius.md,
+    paddingHorizontal: space.md, paddingVertical: space.sm,
+    fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.ink, backgroundColor: colors.paper,
   },
   errorBox: {
-    backgroundColor: colors.error.bg,
-    borderRadius: radius.md,
-    padding: space.md,
-    borderWidth: 1,
-    borderColor: colors.error.border,
-    marginTop: space.md,
+    backgroundColor: colors.error.bg, borderRadius: radius.md, padding: space.md,
+    borderWidth: 1, borderColor: colors.error.border, marginTop: space.md,
   },
-  errorText: {
-    fontFamily: 'DMSans-Regular',
-    fontSize: 13,
-    color: colors.error.fg,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: space.md,
-    marginTop: space.xl,
-  },
+  errorText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error.fg },
+  modalActions: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
   cancelBtn: {
-    flex: 1,
-    paddingVertical: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: 'center',
+    flex: 1, paddingVertical: space.md, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.line, alignItems: 'center',
   },
-  cancelBtnText: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 15,
-    color: colors.ink,
-  },
+  cancelBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.ink },
   confirmDeleteBtn: {
-    flex: 1,
-    paddingVertical: space.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.error.fg,
-    alignItems: 'center',
+    flex: 1, paddingVertical: space.md, borderRadius: radius.md,
+    backgroundColor: colors.error.fg, alignItems: 'center',
   },
-  confirmDeleteBtnDisabled: {
-    opacity: 0.4,
-  },
-  confirmDeleteBtnText: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 15,
-    color: '#fff',
-  },
+  confirmDeleteBtnDisabled: { opacity: 0.4 },
+  confirmDeleteBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: '#fff' },
 });

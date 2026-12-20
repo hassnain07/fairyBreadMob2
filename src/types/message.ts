@@ -5,6 +5,7 @@ export type NotificationCategory = 'new_bookings' | 'cancellations' | 'payments'
 export interface ChatMessage {
   id: string;
   conversation_id: string;
+  sender_id?: string | null;     // profile id of sender — null after account deletion
   sender_role: MessageSenderRole;
   sender_name: string;
   body: string;
