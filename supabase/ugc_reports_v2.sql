@@ -1,14 +1,8 @@
 -- ============================================================
 -- ugc_reports_v2.sql  (idempotent)
--- Run 1a FIRST in its own transaction / statement, then run 1b.
--- PostgreSQL cannot use a new enum value in the same transaction
--- that adds it.
+-- Run order: ugc_compliance.sql → ugc_reports_v1b_enum.sql → this file.
+-- See supabase/README_UGC.md for full instructions.
 -- ============================================================
-
--- ── 1a: enum value (run separately first) ────────────────────
--- alter type public.notification_type add value if not exists 'content_report';
-
--- ── 1b: schema additions + RPCs ──────────────────────────────
 
 alter table public.content_reports
   add column if not exists message_body      text,
@@ -16,8 +10,7 @@ alter table public.content_reports
   add column if not exists reported_name     text,
   add column if not exists conversation_kind text;
 
--- Reports are created only through the RPC below; remove the
--- direct-insert policy added by ugc_compliance.sql.
+-- Ensure the direct-insert policy is gone regardless of run order.
 drop policy if exists "users can insert own reports" on public.content_reports;
 
 -- ── report_content RPC ───────────────────────────────────────
@@ -32,10 +25,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid  uuid := (select auth.uid());
-  v_m    public.messages;
-  v_c    public.conversations;
+  v_uid   uuid := (select auth.uid());
+  v_m     public.messages;
+  v_c     public.conversations;
   v_rname text;
+  v_ok    boolean;
 begin
   if v_uid is null then
     raise exception 'not_authenticated' using errcode = '28000';
@@ -49,12 +43,14 @@ begin
 
   select * into v_c from public.conversations where id = v_m.conversation_id;
 
-  -- Caller must be a participant (mirrors send_message access rules)
-  if not (
-       (private.is_admin() and v_c.kind in ('parent_staff', 'teacher_staff'))
-    or (v_c.teacher_id is not null and v_c.teacher_id = private.my_teacher_id())
-    or (v_c.family_id  is not null and private.is_family_member(v_c.family_id))
-  ) then
+  -- Participant check with explicit coalesce on every term.
+  -- NOT (false OR NULL) = NOT NULL = NULL, which would skip the exception.
+  -- coalesce forces each arm to false when the function returns NULL.
+  v_ok :=
+      coalesce(private.is_admin() and v_c.kind in ('parent_staff', 'teacher_staff'), false)
+   or coalesce(v_c.teacher_id is not null and v_c.teacher_id = private.my_teacher_id(), false)
+   or coalesce(v_c.family_id  is not null and private.is_family_member(v_c.family_id), false);
+  if not v_ok then
     raise exception 'forbidden' using errcode = '42501';
   end if;
 
@@ -113,3 +109,13 @@ $$;
 
 revoke all on function public.get_blocked_users() from public, anon;
 grant  execute on function public.get_blocked_users() to authenticated;
+
+-- ── Retention: delete reports older than 12 months (weekly, Sunday 18:00 UTC)
+-- Requires pg_cron. Schedule is idempotent: cron.schedule replaces any job
+-- with the same name.
+
+select cron.schedule(
+  'fb-purge-content-reports',
+  '0 18 * * 0',
+  $$delete from public.content_reports where created_at < now() - interval '12 months'$$
+);

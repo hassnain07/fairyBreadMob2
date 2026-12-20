@@ -127,8 +127,8 @@ export function AccountPage({ navigation }: { navigation?: any }) {
           </View>
         </View>
 
-        {/* Blocked Users */}
-        {navigation && (
+        {/* Blocked Users — only for parent and teacher; admin chats are not blockable */}
+        {navigation && user?.role !== 'admin' && (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Privacy</Text>
             <View style={[styles.card, shadow.card as object]}>

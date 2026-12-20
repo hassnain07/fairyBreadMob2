@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Flag, Send, X } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
@@ -141,15 +142,30 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
   const { conversationId, otherPartyName, kind } = route.params;
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  const qc = useQueryClient();
 
-  const [messages, setMessages]         = useState<ChatMessage[]>([]);
-  const [draft, setDraft]               = useState('');
-  const [loading, setLoading]           = useState(true);
-  const [sendError, setSendError]       = useState<string | null>(null);
-  const [reportMsg, setReportMsg]       = useState<ChatMessage | null>(null);
+  const [messages, setMessages]     = useState<ChatMessage[]>([]);
+  const [draft, setDraft]           = useState('');
+  const [loading, setLoading]       = useState(true);
+  const [sendError, setSendError]   = useState<string | null>(null);
+  const [reportMsg, setReportMsg]   = useState<ChatMessage | null>(null);
+  // false = not blocked, true = I blocked them, 'by_them' = they blocked me
+  const [blockState, setBlockState] = useState<false | true | 'by_them'>(false);
 
   const flatListRef  = useRef<FlatList>(null);
   const sendMutation = useSendMessage();
+
+  // ── Check if I have blocked the other party on load (parent_teacher only) ──
+  useEffect(() => {
+    if (kind !== 'parent_teacher') return;
+    dataClient.getBlockedUsers().then(list => {
+      // We can only see our own blocks from this RPC.
+      // 'by_them' is detected reactively when send_message returns 'blocked'.
+      // We don't know the other party's profile_id here, so we just initialise
+      // to false; the send error path will flip to 'by_them' if needed.
+      setBlockState(false);
+    }).catch(() => {});
+  }, [kind, conversationId]);
 
   // ── Load + subscribe ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -224,7 +240,14 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
     } catch (e: any) {
       setMessages(prev => prev.filter(m => m.id !== optimistic.id));
       setDraft(body);
-      setSendError(e?.message ?? 'Failed to send. Tap to retry.');
+      // 'blocked' error means the other party blocked us (or we blocked them
+      // and the server caught it). Disable the composer instead of showing a
+      // retryable error banner.
+      if (e?.code === 'blocked' || e?.message === 'blocked') {
+        setBlockState('by_them');
+      } else {
+        setSendError(e?.message ?? 'Failed to send. Tap to retry.');
+      }
     }
   }, [draft, conversationId, user, sendMutation]);
 
@@ -258,6 +281,8 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
                 onPress: async () => {
                   try {
                     await dataClient.blockUser(item.sender_id!);
+                    setBlockState(true);
+                    qc.invalidateQueries({ queryKey: ['blocked_users'] });
                   } catch (e: any) {
                     Alert.alert('Error', e?.message ?? 'Could not block user.');
                   }
@@ -271,7 +296,7 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
 
     options.push({ text: 'Cancel', style: 'cancel' });
     Alert.alert('Message options', undefined, options);
-  }, [user?.role, kind]);
+  }, [user?.role, kind, qc]);
 
   // ── Render list item ────────────────────────────────────────────────────────
   const renderItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => {
@@ -296,7 +321,15 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
     );
   }, [messages, user?.role, handleLongPress]);
 
-  const canSend = draft.trim().length > 0 && !sendMutation.isPending;
+  const isBlocked = blockState !== false;
+  const canSend = draft.trim().length > 0 && !sendMutation.isPending && !isBlocked;
+
+  const blockedBannerText =
+    blockState === true
+      ? 'You blocked this person. Unblock from Account → Blocked users to message them.'
+      : blockState === 'by_them'
+      ? 'You can no longer message this person.'
+      : null;
 
   return (
     <KeyboardAvoidingView
@@ -361,6 +394,15 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
         />
       )}
 
+      {/* ── Block banner ─────────────────────────────────── */}
+      {blockedBannerText && (
+        <View style={styles.blockedBanner}>
+          <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>
+            {blockedBannerText}
+          </Text>
+        </View>
+      )}
+
       {/* ── Send error ───────────────────────────────────── */}
       {sendError && (
         <View style={styles.errorBanner}>
@@ -371,8 +413,8 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
       {/* ── Input bar ────────────────────────────────────── */}
       <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
         <TextInput
-          style={styles.input}
-          placeholder="Write a message…"
+          style={[styles.input, isBlocked && styles.inputDisabled]}
+          placeholder={isBlocked ? 'Messaging unavailable' : 'Write a message…'}
           placeholderTextColor={colors.muted}
           value={draft}
           onChangeText={t => { setDraft(t); setSendError(null); }}
@@ -381,6 +423,7 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
           maxLength={1000}
           returnKeyType="send"
           blurOnSubmit={false}
+          editable={!isBlocked}
         />
         <TouchableOpacity
           style={[styles.sendBtn, canSend && styles.sendBtnActive]}
@@ -442,6 +485,12 @@ const styles = StyleSheet.create({
   loadingWrap: { flex: 1, paddingHorizontal: space.lg, paddingTop: space.xl },
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
 
+  blockedBanner: {
+    marginHorizontal: space.lg, marginBottom: space.sm,
+    backgroundColor: colors.surface, borderRadius: radius.md,
+    padding: space.md, borderWidth: 1, borderColor: colors.line,
+  },
+
   errorBanner: {
     marginHorizontal: space.lg, marginBottom: space.sm,
     backgroundColor: colors.error.bg, borderRadius: radius.md,
@@ -460,6 +509,7 @@ const styles = StyleSheet.create({
     paddingVertical: Platform.OS === 'ios' ? 11 : space.sm,
     fontSize: 15, color: colors.ink, borderWidth: 1, borderColor: colors.line, lineHeight: 20,
   },
+  inputDisabled: { opacity: 0.5 },
   sendBtn: {
     width: 44, height: 44, borderRadius: 22,
     backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',

@@ -5,3 +5,4 @@ docs/
 .kiro/
 reference/
 fairybread-mobile.zip
+dist-*/

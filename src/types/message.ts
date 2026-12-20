@@ -43,7 +43,8 @@ export type NotificationType =
   | 'shop_order_received'
   | 'shop_payment_approved'
   | 'shop_payment_rejected'
-  | 'shop_order_update';
+  | 'shop_order_update'
+  | 'content_report';
 
 export interface Notification {
   id: string;

@@ -20,10 +20,10 @@ alter table public.content_reports enable row level security;
 drop policy if exists "users can insert own reports"  on public.content_reports;
 drop policy if exists "admins can manage reports"     on public.content_reports;
 
-create policy "users can insert own reports"
-  on public.content_reports for insert
-  to authenticated
-  with check (reporter_id = auth.uid());
+-- Insert is intentionally NOT granted here: reports are created only through
+-- the report_content() security-definer RPC (ugc_reports_v2.sql).
+-- Dropping the policy above ensures re-running this file does not reopen
+-- the direct-insert hole.
 
 create policy "admins can manage reports"
   on public.content_reports for all
