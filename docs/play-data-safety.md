@@ -15,6 +15,8 @@
 | Photos (payment proof, product photos) | Yes | No | Optional | Payment verification, shop admin |
 | Files and docs (proof PDFs) | Yes | No | Optional | Payment verification |
 | Messages (in-app messages) | Yes | No | Optional | Parent / teacher communication |
+| Reported message snapshots (message text, reporter name, reported name, reason) | Yes | No | Optional | Content moderation |
+| Block lists (blocker/blocked user IDs) | Yes | No | Optional | Content moderation |
 | Purchase history | Yes | No | Required | Bookings, payments, shop orders |
 | Health or other sensitive info (child learning concerns) | Yes — confirm with owner | No | Optional | Tailoring teaching. Declare conservatively. |
 | Device or other IDs (FCM token) | Yes | Processor: Google (Firebase Cloud Messaging) | Optional (push opt-in) | Push notifications |
@@ -33,6 +35,7 @@
 
 ## Notes
 
+- **Content moderation:** reported-message snapshots (message text, sender name, reporter name, reason, note) are stored in `content_reports` and retained for 12 months, then deleted. Block lists (`user_blocks`) are retained until the user unblocks or deletes their account. Both are covered in the privacy policy.
 - **Processors vs sharing:** Supabase and Google FCM act as data processors on behalf of the developer. Under Play policy this is not "sharing" but must be stated accurately in the privacy policy.
 - **Children's data:** collected from the parent (not the child). The app is not directed at children. Target audience is 18+.
 - **Payments:** bank transfer only. No card numbers collected. Play Billing not required.

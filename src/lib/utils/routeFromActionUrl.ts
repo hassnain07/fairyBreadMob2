@@ -67,6 +67,9 @@ export function routeFromActionUrl(
       case '/admin/parents':
         navigation.navigate('AdminMore', { screen: 'Parents' });
         return;
+      case '/admin/content-reports':
+        navigation.navigate('AdminMore', { screen: 'ContentReports' });
+        return;
     }
   }
 }

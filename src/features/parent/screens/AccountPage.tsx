@@ -3,14 +3,14 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Modal, TextInput, Linking, ActivityIndicator,
 } from 'react-native';
-import { Bell, ExternalLink, FileText, LogOut, Shield, Trash2 } from 'lucide-react-native';
+import { Bell, ExternalLink, FileText, LogOut, Shield, Trash2, UserX } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
 import { dataClient } from '@/lib/data/client';
 import { pushState } from '@/lib/push/push';
 import { PRIVACY_URL, TERMS_URL, DELETE_ACCOUNT_URL } from '@/lib/legal';
 
-export function AccountPage() {
+export function AccountPage({ navigation }: { navigation?: any }) {
   const { user, signOut, enablePushIfNeeded } = useAuth();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -126,6 +126,19 @@ export function AccountPage() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* Blocked Users */}
+        {navigation && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Privacy</Text>
+            <View style={[styles.card, shadow.card as object]}>
+              <TouchableOpacity style={styles.legalRow} onPress={() => navigation.navigate('BlockedUsers')}>
+                <UserX size={16} color={colors.muted} />
+                <Text style={[type.body, { color: colors.ink, flex: 1, marginLeft: space.sm }]}>Blocked users</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* Sign Out */}
         <View style={styles.section}>

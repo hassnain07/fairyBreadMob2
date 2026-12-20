@@ -195,6 +195,7 @@ export function MessagesPage({ navigation }: ParentMessagesStackProps<'Conversat
                   navigation.navigate('ChatDetail', {
                     conversationId: conv.id,
                     otherPartyName: conv.other_party_name ?? 'Chat',
+                    kind: conv.kind,
                   })
                 }
               />

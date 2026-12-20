@@ -39,6 +39,7 @@ import { EnrolmentPage }      from '@/features/parent/screens/EnrolmentPage';
 import { LearningShopPage }   from '@/features/parent/screens/LearningShopPage';
 import { MyOrdersPage }       from '@/features/parent/screens/MyOrdersPage';
 import { AccountPage }        from '@/features/parent/screens/AccountPage';
+import { BlockedUsersPage }   from '@/features/parent/screens/BlockedUsersPage';
 
 const Stack = createNativeStackNavigator<ParentMoreStackParamList>();
 
@@ -437,6 +438,7 @@ export function ParentMoreStack() {
       <Stack.Screen name="MyOrders"      component={MyOrdersPage}       options={{ title: 'My Orders'         }} />
       <Stack.Screen name="Notifications" component={NotificationsPage}  options={{ title: 'Notifications'     }} />
       <Stack.Screen name="Account"       component={AccountPage}        options={{ title: 'Account Settings'  }} />
+      <Stack.Screen name="BlockedUsers"  component={BlockedUsersPage}   options={{ title: 'Blocked Users'     }} />
     </Stack.Navigator>
   );
 }

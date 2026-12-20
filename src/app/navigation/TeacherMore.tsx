@@ -27,6 +27,7 @@ import { TeacherAssessmentsPage } from '@/features/teacher/screens/TeacherAssess
 import { TeacherReportsPage }      from '@/features/teacher/screens/TeacherReportsPage';
 import { NotificationsPage }       from '@/features/parent/screens/NotificationsPage';
 import { AccountPage }             from '@/features/parent/screens/AccountPage';
+import { BlockedUsersPage }        from '@/features/parent/screens/BlockedUsersPage';
 import { dataClient }              from '@/lib/data/client';
 import { qk }                      from '@/lib/data/queryKeys';
 import type { ClassSlot }          from '@/types/teacher';
@@ -246,6 +247,7 @@ export function TeacherMoreStack() {
       <Stack.Screen name="Reports"      component={TeacherReportsPage}     options={{ title: 'Reports'      }} />
       <Stack.Screen name="Notifications"component={NotificationsPage}      options={{ title: 'Notifications'}} />
       <Stack.Screen name="Account"      component={AccountPage}            options={{ title: 'Account Settings'}} />
+      <Stack.Screen name="BlockedUsers" component={BlockedUsersPage}       options={{ title: 'Blocked Users'}} />
     </Stack.Navigator>
   );
 }

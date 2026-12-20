@@ -70,17 +70,12 @@ export async function deleteMyAccount(sb: AppSupabase): Promise<void> {
 
 export async function reportContent(
   sb: AppSupabase,
-  input: { reportedUserId?: string; messageId?: string; conversationId?: string; reason: string; note?: string }
+  input: { messageId: string; reason: string; note?: string }
 ): Promise<void> {
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) throw toAppError({ message: 'not_authenticated' });
-  const { error } = await sb.from('content_reports').insert({
-    reporter_id:      user.id,
-    reported_user_id: input.reportedUserId ?? null,
-    message_id:       input.messageId ?? null,
-    conversation_id:  input.conversationId ?? null,
-    reason:           input.reason,
-    note:             input.note ?? null,
+  const { error } = await sb.rpc('report_content', {
+    p_message_id: input.messageId,
+    p_reason:     input.reason,
+    p_note:       input.note ?? null,
   });
   if (error) throw toAppError(error);
 }
@@ -99,8 +94,8 @@ export async function unblockUser(sb: AppSupabase, blockedId: string): Promise<v
   if (error) throw toAppError(error);
 }
 
-export async function getBlockedUsers(sb: AppSupabase): Promise<Array<{ blocked_id: string; created_at: string }>> {
-  const { data, error } = await sb.from('user_blocks').select('blocked_id, created_at').order('created_at', { ascending: false });
+export async function getBlockedUsers(sb: AppSupabase): Promise<Array<{ blocked_id: string; display_name: string; created_at: string }>> {
+  const { data, error } = await sb.rpc('get_blocked_users');
   if (error) throw toAppError(error);
-  return data ?? [];
+  return (data ?? []) as Array<{ blocked_id: string; display_name: string; created_at: string }>;
 }

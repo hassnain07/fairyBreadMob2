@@ -24,7 +24,7 @@ export type ParentTabParamList = {
 
 export type ParentMessagesStackParamList = {
   ConversationList: undefined;
-  ChatDetail: { conversationId: string; otherPartyName: string };
+  ChatDetail: { conversationId: string; otherPartyName: string; kind: string };
 };
 
 export type ParentMoreStackParamList = {
@@ -40,6 +40,7 @@ export type ParentMoreStackParamList = {
   MyOrders: undefined;
   Notifications: undefined;
   Account: undefined;
+  BlockedUsers: undefined;
 };
 
 // Teacher Tabs & Stacks
@@ -63,6 +64,7 @@ export type TeacherMoreStackParamList = {
   Reports: undefined;
   Notifications: undefined;
   Account: undefined;
+  BlockedUsers: undefined;
 };
 
 // Admin Tabs & Stacks
@@ -76,7 +78,7 @@ export type AdminTabParamList = {
 
 export type AdminMessagesStackParamList = {
   MessageList: undefined;
-  ChatDetail: { conversationId: string; otherPartyName: string };
+  ChatDetail: { conversationId: string; otherPartyName: string; kind: string };
 };
 
 export type AdminMoreStackParamList = {

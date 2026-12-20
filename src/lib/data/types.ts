@@ -124,8 +124,8 @@ export interface DataClient {
   deleteClosure(id: string): Promise<void>;
 
   // ── UGC: report & block ───────────────────────────────
-  reportContent(input: { reportedUserId?: string; messageId?: string; conversationId?: string; reason: string; note?: string }): Promise<void>;
+  reportContent(input: { messageId: string; reason: string; note?: string }): Promise<void>;
   blockUser(blockedId: string): Promise<void>;
   unblockUser(blockedId: string): Promise<void>;
-  getBlockedUsers(): Promise<Array<{ blocked_id: string; created_at: string }>>;
+  getBlockedUsers(): Promise<Array<{ blocked_id: string; display_name: string; created_at: string }>>;
 }

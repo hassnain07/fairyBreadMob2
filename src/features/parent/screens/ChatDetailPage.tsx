@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Flag, Send, UserX, X } from 'lucide-react-native';
+import { ArrowLeft, Flag, Send, X } from 'lucide-react-native';
 import { colors, type, space, radius, shadow } from '@/theme';
 import { useAuth } from '@/app/_providers';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -54,12 +54,11 @@ function ReportSheet({
 
   const submit = async () => {
     if (!reason) return;
+    if (message.id.startsWith('tmp-')) return; // optimistic message not yet saved
     setLoading(true);
     try {
       await dataClient.reportContent({
-        reportedUserId:  message.sender_id ?? undefined,
-        messageId:       message.id,
-        conversationId:  message.conversation_id,
+        messageId: message.id,
         reason,
         note: note.trim() || undefined,
       });
@@ -139,7 +138,7 @@ function ReportSheet({
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'ChatDetail'>) {
-  const { conversationId, otherPartyName } = route.params;
+  const { conversationId, otherPartyName, kind } = route.params;
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
@@ -232,44 +231,47 @@ export function ChatDetailPage({ route, navigation }: ParentMessagesStackProps<'
   // ── Long-press: report / block ──────────────────────────────────────────────
   const handleLongPress = useCallback((item: ChatMessage) => {
     const isOwn = item.sender_role === user?.role;
-    if (isOwn || !item.sender_id) return; // can only act on others' messages
+    if (isOwn || !item.sender_id) return;
+    if (item.id.startsWith('tmp-')) return; // optimistic — not yet persisted
 
-    Alert.alert(
-      'Message options',
-      undefined,
-      [
-        {
-          text: 'Report message',
-          onPress: () => setReportMsg(item),
-        },
-        {
-          text: 'Block this person',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Block this person?',
-              'They will no longer be able to message you.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Block',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      await dataClient.blockUser(item.sender_id!);
-                    } catch (e: any) {
-                      Alert.alert('Error', e?.message ?? 'Could not block user.');
-                    }
-                  },
+    const options: any[] = [
+      {
+        text: 'Report message',
+        onPress: () => setReportMsg(item),
+      },
+    ];
+
+    // Block is only enforced server-side for parent_teacher conversations
+    if (kind === 'parent_teacher') {
+      options.push({
+        text: 'Block this person',
+        style: 'destructive',
+        onPress: () => {
+          Alert.alert(
+            'Block this person?',
+            'They will no longer be able to message you.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Block',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await dataClient.blockUser(item.sender_id!);
+                  } catch (e: any) {
+                    Alert.alert('Error', e?.message ?? 'Could not block user.');
+                  }
                 },
-              ]
-            );
-          },
+              },
+            ]
+          );
         },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
-  }, [user?.role]);
+      });
+    }
+
+    options.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Message options', undefined, options);
+  }, [user?.role, kind]);
 
   // ── Render list item ────────────────────────────────────────────────────────
   const renderItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => {

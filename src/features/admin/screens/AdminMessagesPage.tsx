@@ -265,6 +265,7 @@ export function AdminMessagesPage({ navigation }: AdminMessagesStackProps<'Messa
               onPress={() => navigation.navigate('ChatDetail', {
                 conversationId: item.id,
                 otherPartyName: item.other_party_name ?? 'Chat',
+                kind: item.kind,
               })}
             />
           )}

@@ -29,6 +29,10 @@ interface ContentReport {
   note: string | null;
   status: 'open' | 'reviewed' | 'actioned';
   created_at: string;
+  message_body: string | null;
+  reporter_name: string | null;
+  reported_name: string | null;
+  conversation_kind: string | null;
 }
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
@@ -60,6 +64,8 @@ async function updateReportStatus(id: string, status: ContentReport['status']): 
 
 function ReportRow({ report, onPress }: { report: ContentReport; onPress: () => void }) {
   const ss = STATUS_STYLE[report.status] ?? STATUS_STYLE.open;
+  const reporter = report.reporter_name ?? 'Unknown';
+  const reported = report.reported_name ?? 'Unknown';
   return (
     <TouchableOpacity style={[styles.row, shadow.card]} onPress={onPress} activeOpacity={0.7}>
       <View style={styles.rowIcon}>
@@ -67,10 +73,13 @@ function ReportRow({ report, onPress }: { report: ContentReport; onPress: () => 
       </View>
       <View style={styles.rowBody}>
         <Text style={styles.rowReason}>{report.reason}</Text>
-        <Text style={styles.rowMeta}>
-          {new Date(report.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}
-          {report.note ? `  ·  ${report.note.slice(0, 40)}${report.note.length > 40 ? '…' : ''}` : ''}
+        <Text style={styles.rowMeta} numberOfLines={1}>
+          {reporter} → {reported}
+          {report.conversation_kind ? `  ·  ${report.conversation_kind}` : ''}
         </Text>
+        {report.message_body ? (
+          <Text style={styles.rowPreview} numberOfLines={1}>"{report.message_body}"</Text>
+        ) : null}
       </View>
       <View style={[styles.badge, { backgroundColor: ss.bg }]}>
         <Text style={[styles.badgeText, { color: ss.fg }]}>{report.status}</Text>
@@ -94,12 +103,12 @@ function DetailSheet({ report, onClose }: { report: ContentReport; onClose: () =
   });
 
   const rows = [
-    { label: 'Reason',       value: report.reason },
-    { label: 'Note',         value: report.note ?? '—' },
-    { label: 'Reporter ID',  value: report.reporter_id.slice(0, 8) + '…' },
-    { label: 'Reported ID',  value: report.reported_user_id ? report.reported_user_id.slice(0, 8) + '…' : '—' },
-    { label: 'Message ID',   value: report.message_id ? report.message_id.slice(0, 8) + '…' : '—' },
-    { label: 'Submitted',    value: new Date(report.created_at).toLocaleString('en-AU') },
+    { label: 'Reporter',          value: report.reporter_name ?? report.reporter_id.slice(0, 8) + '…' },
+    { label: 'Reported user',     value: report.reported_name ?? (report.reported_user_id ? report.reported_user_id.slice(0, 8) + '…' : '—') },
+    { label: 'Conversation type', value: report.conversation_kind ?? '—' },
+    { label: 'Reason',            value: report.reason },
+    { label: 'Note',              value: report.note ?? '—' },
+    { label: 'Submitted',         value: new Date(report.created_at).toLocaleString('en-AU') },
   ];
 
   return (
@@ -115,6 +124,12 @@ function DetailSheet({ report, onClose }: { report: ContentReport; onClose: () =
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false}>
+          {report.message_body ? (
+            <View style={styles.messageBox}>
+              <Text style={styles.messageBoxLabel}>Reported message</Text>
+              <Text style={styles.messageBoxText}>"{report.message_body}"</Text>
+            </View>
+          ) : null}
           <View style={styles.detailTable}>
             {rows.map((r, i) => (
               <View key={i} style={[styles.detailRow, i < rows.length - 1 && styles.detailRowBorder]}>
@@ -253,6 +268,7 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1 },
   rowReason: { fontFamily: 'DMSans-Bold', fontSize: 14, color: colors.ink },
   rowMeta: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.muted, marginTop: 2 },
+  rowPreview: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.muted, marginTop: 2, fontStyle: 'italic' },
   badge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { fontFamily: 'DMSans-Bold', fontSize: 9 },
 
@@ -270,6 +286,13 @@ const styles = StyleSheet.create({
   detailRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.line },
   detailLabel: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.muted },
   detailValue: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.ink, textAlign: 'right', flex: 1, marginLeft: space.md },
+
+  messageBox: {
+    backgroundColor: colors.pinkSoft, borderRadius: radius.md, padding: space.md,
+    borderWidth: 1, borderColor: colors.avatar.pink.bg, marginBottom: space.lg,
+  },
+  messageBoxLabel: { fontFamily: 'DMSans-Bold', fontSize: 11, color: colors.pink, marginBottom: space.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
+  messageBoxText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.ink, lineHeight: 20, fontStyle: 'italic' },
 
   actions: { flexDirection: 'row', gap: space.md },
 });
