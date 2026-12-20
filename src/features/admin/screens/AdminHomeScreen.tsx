@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -29,7 +29,7 @@ import { PushPromptCard } from '@/components/ui/PushPromptCard';
 import type { AdminStats } from '@/types/admin';
 import type { ClassSession } from '@/types/teacher';
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function formatMoney(cents: number) {
   return `$${(cents / 100).toFixed(0)}`;
@@ -48,7 +48,7 @@ const TEACHER_DOT: Record<string, string> = {
   magenta: colors.magenta,
 };
 
-// â”€â”€ Stat card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Stat card ─────────────────────────────────────────────────────────────────
 
 interface StatProps {
   label: string;
@@ -70,7 +70,7 @@ function StatCard({ label, value, bg, fg, icon: Icon }: StatProps) {
   );
 }
 
-// â”€â”€ Attendance chart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Attendance chart ──────────────────────────────────────────────────────────
 
 function AttendanceChart({ data }: { data: { week: string; rate: number }[] }) {
   const bars = data.length > 0 ? data : Array.from({ length: 12 }, (_, i) => ({ week: `W${i + 1}`, rate: 0 }));
@@ -109,7 +109,7 @@ function AttendanceChart({ data }: { data: { week: string; rate: number }[] }) {
   );
 }
 
-// â”€â”€ Today's session row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Today's session row ───────────────────────────────────────────────────────
 
 function TodayRow({ session }: { session: ClassSession }) {
   const dotColor = TEACHER_DOT[session.teacher_color] ?? colors.muted;
@@ -120,7 +120,7 @@ function TodayRow({ session }: { session: ClassSession }) {
       <View style={styles.todayBody}>
         <Text style={styles.todaySubject}>{session.subject}</Text>
         <Text style={styles.todayMeta}>
-          {session.teacher_name} Â· {session.booked_count}/{session.capacity}
+          {session.teacher_name} · {session.booked_count}/{session.capacity}
         </Text>
       </View>
       <View style={styles.todayStatusPill}>
@@ -132,7 +132,7 @@ function TodayRow({ session }: { session: ClassSession }) {
   );
 }
 
-// â”€â”€ Nudge row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Nudge row ─────────────────────────────────────────────────────────────────
 
 function NudgeRow({
   icon: Icon, iconBg, iconFg, title, subtitle, onPress,
@@ -156,7 +156,7 @@ function NudgeRow({
   );
 }
 
-// â”€â”€ Main screen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Main screen ───────────────────────────────────────────────────────────────
 
 export function AdminHomeScreen({ navigation }: any) {
   const qc = useQueryClient();
@@ -199,7 +199,7 @@ export function AdminHomeScreen({ navigation }: any) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.pink} />}
       showsVerticalScrollIndicator={false}
     >
-      {/* â”€â”€ Push prompt â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Push prompt ─────────────────────────────────────── */}
       {(pushPrompt.state === 'show' || pushPrompt.state === 'denied') && (
         <PushPromptCard
           onEnable={pushPrompt.onEnable}
@@ -208,23 +208,23 @@ export function AdminHomeScreen({ navigation }: any) {
         />
       )}
 
-      {/* â”€â”€ Stats grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Stats grid ─────────────────────────────────────── */}
       {isLoading ? (
         <View style={styles.statsGrid}>
           {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} height={96} borderRadius={radius.card} style={{ flex: 1 }} />)}
         </View>
       ) : (
         <View style={styles.statsGrid}>
-          <StatCard label="Active students"       value={stats?.active_students ?? 'â€”'}      bg={colors.pinkSoft}   fg={colors.avatar.pink.fg}   icon={GraduationCap}    />
-          <StatCard label="Upcoming assessments"  value={stats?.upcoming_assessments ?? 'â€”'} bg={colors.yellowSoft} fg={colors.avatar.yellow.fg} icon={ClipboardList}    />
-          <StatCard label="Classes today"         value={stats?.classes_today ?? 'â€”'}        bg={colors.tealSoft}   fg={colors.avatar.teal.fg}   icon={CalendarDays}     />
-          <StatCard label="Pending payments"      value={stats?.pending_payments ?? 'â€”'}     bg={colors.orangeSoft} fg={colors.avatar.orange.fg} icon={CircleDollarSign}/>
-          <StatCard label="Reports due"          value={stats?.reports_due ?? 'â€”'}          bg={colors.greenSoft}   fg={colors.avatar.green.fg}  icon={FileText}         />
-          <StatCard label="Revenue this month"   value={stats ? formatMoney(stats.revenue_this_month_cents) : 'â€”'} bg={'#F8E3F2'} fg={colors.magenta} icon={TrendingUp} />
+          <StatCard label="Active students"       value={stats?.active_students ?? '—'}      bg={colors.pinkSoft}   fg={colors.avatar.pink.fg}   icon={GraduationCap}    />
+          <StatCard label="Upcoming assessments"  value={stats?.upcoming_assessments ?? '—'} bg={colors.yellowSoft} fg={colors.avatar.yellow.fg} icon={ClipboardList}    />
+          <StatCard label="Classes today"         value={stats?.classes_today ?? '—'}        bg={colors.tealSoft}   fg={colors.avatar.teal.fg}   icon={CalendarDays}     />
+          <StatCard label="Pending payments"      value={stats?.pending_payments ?? '—'}     bg={colors.orangeSoft} fg={colors.avatar.orange.fg} icon={CircleDollarSign}/>
+          <StatCard label="Reports due"          value={stats?.reports_due ?? '—'}          bg={colors.greenSoft}   fg={colors.avatar.green.fg}  icon={FileText}         />
+          <StatCard label="Revenue this month"   value={stats ? formatMoney(stats.revenue_this_month_cents) : '—'} bg={'#F8E3F2'} fg={colors.magenta} icon={TrendingUp} />
         </View>
       )}
 
-      {/* â”€â”€ Attendance chart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Attendance chart ─────────────────────────────────── */}
       <View style={[styles.card, shadow.card]}>
         <View style={styles.cardHeadRow}>
           <View>
@@ -239,7 +239,7 @@ export function AdminHomeScreen({ navigation }: any) {
         <AttendanceChart data={stats?.weekly_attendance ?? []} />
       </View>
 
-      {/* â”€â”€ Today's rhythm â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Today's rhythm ──────────────────────────────────── */}
       <View style={[styles.card, shadow.card]}>
         <View style={styles.cardHeadRow}>
           <View>
@@ -250,7 +250,7 @@ export function AdminHomeScreen({ navigation }: any) {
             onPress={() => navigation.navigate('AdminMore', { screen: 'Timetable' })}
             hitSlop={8}
           >
-            <Text style={styles.linkText}>Timetable â†’</Text>
+            <Text style={styles.linkText}>Timetable →</Text>
           </TouchableOpacity>
         </View>
 
@@ -263,7 +263,7 @@ export function AdminHomeScreen({ navigation }: any) {
         )}
       </View>
 
-      {/* â”€â”€ Little nudges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Little nudges ───────────────────────────────────── */}
       <View style={[styles.card, shadow.card]}>
         <View style={styles.cardHeadRow}>
           <View>
@@ -294,12 +294,12 @@ export function AdminHomeScreen({ navigation }: any) {
         )}
         {(!stats || (stats.pending_payments === 0 && stats.reports_due === 0)) && (
           <View style={styles.allCaughtUp}>
-            <Text style={styles.emptyText}>All caught up! âœ¨</Text>
+            <Text style={styles.emptyText}>All caught up! ✨</Text>
           </View>
         )}
       </View>
 
-      {/* â”€â”€ Quote card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Quote card ──────────────────────────────────────── */}
       <View style={[styles.quoteCard, shadow.card]}>
         <Sparkles size={22} color={colors.pink} />
         <Text style={styles.quoteEyebrow}>A lovely little reminder</Text>
@@ -313,7 +313,7 @@ export function AdminHomeScreen({ navigation }: any) {
   );
 }
 
-// â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   root:    { flex: 1, backgroundColor: colors.paper },

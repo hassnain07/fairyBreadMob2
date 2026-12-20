@@ -1,6 +1,5 @@
-import { formatMoney } from './money';
+import { formatMoney } from '../src/lib/utils/money';
 
-// Simple test runner
 function test(name: string, fn: () => void): void {
   try {
     fn();
@@ -15,7 +14,6 @@ function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
 }
 
-// Tests
 test('formatMoney(58300) === "$583.00"', () => {
   const result = formatMoney(58300);
   assert(result === '$583.00', `Expected '$583.00' but got '${result}'`);

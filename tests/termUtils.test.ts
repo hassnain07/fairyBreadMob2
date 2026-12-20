@@ -1,6 +1,6 @@
-import { termCoversDate, getCurrentSchoolTerm, getPurchasableSchoolTerms, termEndInclusive } from './termUtils';
-import type { Term } from '../../types/term';
-import type { SchoolTerm } from '../../types/term';
+import { termCoversDate, getCurrentSchoolTerm, getPurchasableSchoolTerms, termEndInclusive } from '../src/lib/utils/termUtils';
+import type { Term } from '../src/types/term';
+import type { SchoolTerm } from '../src/types/term';
 
 function test(name: string, fn: () => void): void {
   try {
@@ -114,7 +114,6 @@ test('getPurchasableSchoolTerms: available term → included', () => {
 // ── termEndInclusive ──────────────────────────────────────────────────────────
 
 test('termEndInclusive: start + 69 days', () => {
-  const start = new Date('2025-01-27');
   const end = termEndInclusive('2025-01-27');
   const expected = new Date('2025-04-06');
   assertEqual(isoDate(end), isoDate(expected), 'end should be start + 69 days');

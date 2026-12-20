@@ -85,9 +85,12 @@ Deno.serve(async (req: Request) => {
     if ((count ?? 0) <= 1) return json({ error: 'last_admin' }, 422);
   }
 
+  // Load teacher row for both teacher and admin roles: an admin may also have
+  // a teacher record ("My Teaching" feature). All pre-checks must pass before
+  // any write occurs.
   let teacherRow: { id: string } | null = null;
 
-  if (role === 'teacher') {
+  if (role === 'teacher' || role === 'admin') {
     const { data: tr, error: trErr } = await sb
       .from('teachers')
       .select('id')
